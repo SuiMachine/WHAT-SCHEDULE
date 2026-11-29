@@ -117,6 +117,7 @@ public partial class MainWindow : Window
 	private void OnExitClick(object? sender, EventArgs e) => Close();
 
 	private async void OnAboutClick(object? sender, EventArgs e) => await AboutDialog.ShowAsync(this);
+	private async void OnPrivacyInformationClick(object? sender, EventArgs e) => await PrivacyInformationDialog.ShowAsync(this);
 
 	private async void OnIssuesTrackerClick(object? sender, EventArgs e)
 	{

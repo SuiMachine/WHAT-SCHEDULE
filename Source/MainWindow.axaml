@@ -113,6 +113,7 @@
 				<NativeMenuItem.Menu>
 					<NativeMenu>
 						<NativeMenuItem Header="About" Click="OnAboutClick" />
+						<NativeMenuItem Header="Privacy information" Click="OnPrivacyInformationClick" />
 						<NativeMenuItem Header="Issues tracker" Click="OnIssuesTrackerClick" />
 					</NativeMenu>
 				</NativeMenuItem.Menu>

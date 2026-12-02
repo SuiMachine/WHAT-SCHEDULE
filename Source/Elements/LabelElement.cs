@@ -205,8 +205,14 @@ public sealed class LabelElement : CanvasElement
 
 		builder.AddSection("Text");
 		builder.AddTextArea("Content", () => Text, value => Text = value);
-		//Sits under the content editor; the picked variable's reference is appended to the text.
-		builder.AddVariablePicker(variable => Text += "{" + variable + "}");
+		//Sits under the content editor; the picked variable's reference is inserted where the content editor's caret last was, or at the end when it was never focused.
+		builder.AddVariablePicker((variable, caret) =>
+		{
+			var reference = "{" + variable + "}";
+			var at = caret < 0 ? Text.Length : Math.Clamp(caret, 0, Text.Length);
+			Text = Text.Insert(at, reference);
+			return at + reference.Length;
+		});
 
 		builder.AddFontBox("Font", () => FontFamily, value => FontFamily = value);
 		builder.AddComboBox("Style", FontStyles.Select(style => style.Name).ToArray(), GetStyleName, SetStyle);

@@ -31,6 +31,16 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 	private CanvasElement? element;
 	private Grid rows = null!;
 
+	/// <summary>The last multi-line text area built, so the variable picker can insert where its caret last was; null when the selected element has none.</summary>
+	private TextBox? textArea;
+
+	/// <summary>The caret position in <see cref="textArea"/> as an index into the stored text (plain \n line breaks),
+	/// captured when the area lost focus after being used; -1 when it was never focused, so the picker appends at the end.</summary>
+	//This is very hacky honestly and will likely not work correctly with multiple text areas
+	//since nothing will update them until they obtain and then loose focus
+	//Might need to be reworked to something cleaner in the future.
+	private int textAreaCaret = -1;
+
 	/// <summary>Titles of the sections the user collapsed, kept across rebuilds so the choice sticks when the selection changes.</summary>
 	private readonly HashSet<string> collapsedSections = new(StringComparer.Ordinal);
 
@@ -111,7 +121,7 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 	void IInspectorBuilder.AddToggle(string header, Func<bool> getter, Action<bool> setter) => AddToggle(header, getter, setter);
 	void IInspectorBuilder.AddSlider(string header, float minimum, float maximum, Func<float> getter, Action<float> setter) => AddSlider(header, minimum, maximum, getter, setter);
 	void IInspectorBuilder.AddColor(string header, Func<SKColor> getter, Action<SKColor> setter) => AddColor(header, getter, setter);
-	void IInspectorBuilder.AddVariablePicker(Action<string> insert) => AddVariablePicker(insert);
+	void IInspectorBuilder.AddVariablePicker(Func<string, int, int> insert) => AddVariablePicker(insert);
 	void IInspectorBuilder.AddImageReplaceButton() => AddImageReplaceButton();
 	void IInspectorBuilder.AddVectorMaskEditor(GroupElement group) => AddVectorMaskEditor(group);
 	void IInspectorBuilder.AddFontBox(string header, Func<string> getter, Action<string> setter) => AddFontBox(header, getter, setter);
@@ -366,6 +376,11 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		};
 		SpellCheckerUniversalInstance.Instance.Initialize(box);
 
+		textArea = box;
+		textAreaCaret = -1;
+		var hadFocus = false;
+		box.GotFocus += (_, _) => hadFocus = true;
+
 		//Value changes that come from the sync refresh must not start an edit or commit anything.
 		var syncing = false;
 		var editStart = default(CanvasElement.ElementState);
@@ -391,6 +406,14 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		Refresh();
 		box.LostFocus += (_, _) =>
 		{
+			if (hadFocus)
+			{
+				hadFocus = false;
+				var content = box.Text ?? string.Empty;
+				var at = Math.Clamp(box.CaretIndex, 0, content.Length);
+				textAreaCaret = content[..at].Replace("\r\n", "\n").Length;
+			}
+
 			if (editStart is not { } before)
 				return;
 
@@ -681,9 +704,10 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		syncCallbacks.Add(() => { if (!box.IsKeyboardFocusWithin) Refresh(); });
 	}
 
-	/// <summary>A button that opens the schedule's variables; the name of the one the user picks is handed to
-	/// <paramref name="insert"/>, recorded in the undo history as a single step.</summary>
-	private void AddVariablePicker(Action<string> insert)
+	/// <summary>A button that opens the schedule's variables; the name of the one the user picks and the caret
+	/// position in the content text area (-1 to append at the end) are handed to <paramref name="insert"/>, whose
+	/// result becomes the caret for the next pick; recorded in the undo history as a single step.</summary>
+	private void AddVariablePicker(Func<string, int, int> insert)
 	{
 		var button = new Button { Content = "Use variable", HorizontalAlignment = HorizontalAlignment.Left };
 		button.Click += async (_, _) =>
@@ -693,8 +717,10 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 			if (owner is null || document is null)
 				return;
 
+			//Read before the dialog opens: the text area has already stored its caret by losing focus to this button.
+			var caret = textAreaCaret;
 			if (await VariableListDialog.PickVariable(owner, document) is { } name)
-				Apply("Use variable", () => insert(name));
+				Apply("Use variable", () => textAreaCaret = insert(name, caret));
 		};
 
 		AddRow(string.Empty, button);

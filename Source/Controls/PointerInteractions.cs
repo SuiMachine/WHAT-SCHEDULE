@@ -301,7 +301,7 @@ internal sealed class GuideDrag : IPointerDrag
 		if (document is null)
 			return;
 
-		GuideLayer.Move(guide, position, document, canvas.GetImageRect(document), canvas.Viewport.Scale);
+		GuideLayer.Move(guide, position, document, canvas.GetImageRect(document), canvas.Viewport.Scale, e.KeyModifiers);
 		canvas.InvalidateVisual();
 	}
 

@@ -15,6 +15,9 @@ namespace WhatSchedule.Controls;
 /// </summary>
 internal static class GuideLayer
 {
+	/// <summary>How close the pointer must be to an element edge, in screen pixels, for Shift-dragging to snap the guide to it.</summary>
+	private const double SnapDistance = 10;
+
 	public static Guide? CreateFromRuler(Point position, Document document, Rect imageRect, double scale)
 	{
 		var onHorizontalRuler = position.X >= ThemeDefinition.RulerThickness && position.Y < ThemeDefinition.RulerThickness;
@@ -48,10 +51,88 @@ internal static class GuideLayer
 		return null;
 	}
 
-	public static void Move(Guide guide, Point position, Document document, Rect imageRect, double scale)
+	public static void Move(Guide guide, Point position, Document document, Rect imageRect, double scale, Avalonia.Input.KeyModifiers keyModifiers)
 	{
 		var point = ScreenToDocument(position, imageRect, scale);
-		guide.Position = guide.IsHorizontal ? Math.Clamp(point.Y, 0, document.Height) : Math.Clamp(point.X, 0, document.Width);
+		var freePosition = guide.IsHorizontal ? Math.Clamp(point.Y, 0, document.Height) : Math.Clamp(point.X, 0, document.Width);
+
+		if (!keyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift))
+		{
+			guide.Position = freePosition;
+			return;
+		}
+
+		var snapTolerance = (float)(SnapDistance / scale);
+		float closestDistance = float.MaxValue;
+		Elements.CanvasElement? closestElement = null;
+
+		foreach (var canvasElement in document.RootElements)
+		{
+			TraverseRootElements(point, canvasElement, guide.IsHorizontal, out var closestCanvasElement, out float dist);
+
+			if (dist < closestDistance)
+			{
+				closestDistance = dist;
+				closestElement = closestCanvasElement;
+			}
+		}
+
+		if (closestElement != null && closestDistance < snapTolerance)
+		{
+			var bounds = closestElement.DocumentBounds;
+			if (guide.IsHorizontal)
+			{
+				var edge = Math.Abs(point.Y - bounds.Top) < Math.Abs(point.Y - bounds.Bottom) ? bounds.Top : bounds.Bottom;
+				guide.Position = Math.Clamp(edge, 0, document.Height);
+			}
+			else
+			{
+				var edge = Math.Abs(point.X - bounds.Left) < Math.Abs(point.X - bounds.Right) ? bounds.Left : bounds.Right;
+				guide.Position = Math.Clamp(edge, 0, document.Width);
+			}
+		}
+		else
+			guide.Position = freePosition;
+	}
+
+	private static void TraverseRootElements(SKPoint point, Elements.CanvasElement? canvasElement, bool isHorizontal, out Elements.CanvasElement? closestCanvasElement, out float closestDistance)
+	{
+		//Hidden elements are never picked on the canvas, so they are no snap targets either.
+		if (canvasElement == null || canvasElement.IsHidden)
+		{
+			closestCanvasElement = null;
+			closestDistance = float.MaxValue;
+			return;
+		}
+
+		var bounds = canvasElement.DocumentBounds;
+		if (isHorizontal)
+		{
+			var dist1 = Math.Abs(point.Y - bounds.Top);
+			var dist2 = Math.Abs(point.Y - bounds.Bottom);
+			closestDistance = Math.Min(dist1, dist2);
+		}
+		else
+		{
+			var dist1 = Math.Abs(point.X - bounds.Left);
+			var dist2 = Math.Abs(point.X - bounds.Right);
+			closestDistance = Math.Min(dist1, dist2);
+		}
+
+		closestCanvasElement = canvasElement;
+
+		if (canvasElement is Elements.GroupElement groupElement)
+		{
+			foreach (var child in groupElement.Children)
+			{
+				TraverseRootElements(point, child, isHorizontal, out var closestChildCanvasElement, out var closestChildDistance);
+				if (closestChildDistance < closestDistance)
+				{
+					closestDistance = closestChildDistance;
+					closestCanvasElement = closestChildCanvasElement;
+				}
+			}
+		}
 	}
 
 	/// <summary>True when <paramref name="position"/> is back inside the ruler strip the guide came from, meaning the guide should be removed.</summary>

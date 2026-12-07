@@ -35,8 +35,6 @@ namespace WhatSchedule.Controls.Dialogs
 
 		private readonly TextBlock weekRange = new();
 		private readonly Button okButton = new() { Content = "OK", IsDefault = true };
-
-		/// <summary>Picks the culture the week's dates are displayed with, e.g. "Feb 3" (local) or "Feb 3" (en-US) on a Polish system.</summary>
 		private readonly ComboBox dateFormatBox = new()
 		{
 			ItemsSource = new[] { "Local culture", "English (US)" },

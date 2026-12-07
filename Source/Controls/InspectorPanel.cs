@@ -29,9 +29,6 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 	private CanvasElement? element;
 	private Grid rows = null!;
 
-	/// <summary>The last multi-line text area built, so the variable picker can insert where its caret last was; null when the selected element has none.</summary>
-	private TextBox? textArea;
-
 	/// <summary>Titles of the sections the user collapsed, kept across rebuilds so the choice sticks when the selection changes.</summary>
 	private readonly HashSet<string> collapsedSections = new(StringComparer.Ordinal);
 
@@ -366,7 +363,6 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		};
 		SpellCheckerUniversalInstance.Instance.Initialize(box);
 
-		textArea = box;
 		var textAreaCaret = -1;
 		var hadFocus = false;
 		box.GotFocus += (_, _) => hadFocus = true;

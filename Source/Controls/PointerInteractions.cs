@@ -111,6 +111,9 @@ internal sealed class ElementMoveDrag : IPointerDrag
 		if ((e.KeyModifiers & KeyModifiers.Control) == 0)
 			element.Position = element.Position.Snap();
 
+		if ((e.KeyModifiers & KeyModifiers.Shift) != 0)
+			element.Position = element.Position.SnapToGuides(canvas);
+
 		document.RaiseChanged();
 	}
 

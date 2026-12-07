@@ -97,7 +97,6 @@ internal static class GuideLayer
 
 	private static void TraverseRootElements(SKPoint point, Elements.CanvasElement? canvasElement, bool isHorizontal, out Elements.CanvasElement? closestCanvasElement, out float closestDistance)
 	{
-		//Hidden elements are never picked on the canvas, so they are no snap targets either.
 		if (canvasElement == null || canvasElement.IsHidden)
 		{
 			closestCanvasElement = null;

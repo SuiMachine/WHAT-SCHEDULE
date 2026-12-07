@@ -23,7 +23,7 @@ public interface IInspectorBuilder
 	void AddTextBox(string header, Func<string> getter, Action<string> setter);
 
 	/// <summary>A multi-line text editor that commits when it loses focus; Enter adds a line break and empty input is discarded.</summary>
-	void AddTextArea(string header, Func<string> getter, Action<string> setter);
+	void AddTextArea(string header, Func<string> getter, Action<string> setter, bool includeVariableButton);
 
 	/// <summary>A combo box of the given items that commits as soon as the selection changes.</summary>
 	void AddComboBox(string header, string[] items, Func<string> getter, Action<string> setter);
@@ -42,12 +42,6 @@ public interface IInspectorBuilder
 
 	/// <summary>A hex color editor (#RRGGBB or #RRGGBBAA) with a live swatch of the current color.</summary>
 	void AddColor(string header, Func<SKColor> getter, Action<SKColor> setter);
-
-	/// <summary>Adds a button that opens the schedule's variables and passes the name of the one the user picks,
-	/// plus the caret position in the panel's last text area as an index into the stored text (-1 when that area
-	/// never had focus, meaning the end), to <paramref name="insert"/>. The returned index is the caret position
-	/// after the inserted text, so consecutive picks continue right behind each other.</summary>
-	void AddVariablePicker(Func<string, int, int> insert);
 
 	/// <summary>Adds a button that replaces the selected image element's bitmap with a picked file, keeping
 	/// the element's box on the canvas and cropping the replacement to fill it when its aspect ratio differs.</summary>

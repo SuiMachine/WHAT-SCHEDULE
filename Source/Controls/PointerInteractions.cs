@@ -112,7 +112,9 @@ internal sealed class ElementMoveDrag : IPointerDrag
 			element.Position = element.Position.Snap();
 
 		if ((e.KeyModifiers & KeyModifiers.Shift) != 0)
-			element.Position = element.Position.SnapToGuides(canvas);
+			element.Position = element.Position.SnapPointToGuides(canvas, element);
+		else if((e.KeyModifiers & KeyModifiers.Alt) != 0)
+			element.Position = element.Position.SnapPointUsindBoundsToGuides(canvas, element);
 
 		document.RaiseChanged();
 	}

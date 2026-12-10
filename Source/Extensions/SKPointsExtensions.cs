@@ -67,7 +67,7 @@ namespace WhatSchedule.Extensions
 		}
 
 
-		public static SKPoint SnapPointUsindBoundsToGuides(this SKPoint point, PreviewCanvas canvas, Elements.CanvasElement element)
+		public static SKPoint SnapPointUsingBoundsToGuides(this SKPoint point, PreviewCanvas canvas, Elements.CanvasElement element)
 		{
 			if(element == null)
 				return point;
@@ -85,50 +85,59 @@ namespace WhatSchedule.Extensions
 			SKPoint pivotOffset = point - element.DocumentPivot;
 			var bounds = element.DocumentBounds;
 
+			//Document edges act as snap targets alongside the guides, so an item edge can snap to the page border.
+			var targetsX = new List<float> { 0, document.Width };
+			var targetsY = new List<float> { 0, document.Height };
 			foreach (var guide in document.Guides)
 			{
 				if (guide.IsHorizontal)
-				{
-					float distTop = MathF.Abs(bounds.Top - guide.Position);
-					float distBottom = MathF.Abs(bounds.Bottom - guide.Position);
+					targetsY.Add(guide.Position);
+				else
+					targetsX.Add(guide.Position);
+			}
 
-					if(distTop < distBottom)
+			foreach (var target in targetsY)
+			{
+				float distTop = MathF.Abs(bounds.Top - target);
+				float distBottom = MathF.Abs(bounds.Bottom - target);
+
+				if(distTop < distBottom)
+				{
+					if(distTop < snapTolerance && distTop < closestDistanceY)
 					{
-						if(distTop < snapTolerance && distTop < closestDistanceY)
-						{
-							closestDistanceY = distTop;
-							correctedPoint.Y = guide.Position - (element.DocumentBounds.Top - element.DocumentPivot.Y);
-						}
-					}
-					else
-					{
-						if (distBottom < snapTolerance && distBottom < closestDistanceY)
-						{
-							closestDistanceY = distBottom;
-							correctedPoint.Y = guide.Position - (element.DocumentBounds.Bottom - element.DocumentPivot.Y);
-						}
+						closestDistanceY = distTop;
+						correctedPoint.Y = target - (bounds.Top - element.DocumentPivot.Y);
 					}
 				}
 				else
 				{
-					float distLeft = MathF.Abs(bounds.Left - guide.Position);
-					float distRight = MathF.Abs(bounds.Right - guide.Position);
-
-					if(distLeft < distRight)
+					if (distBottom < snapTolerance && distBottom < closestDistanceY)
 					{
-						if(distLeft < snapTolerance && distLeft < closestDistanceX)
-						{
-							closestDistanceX = distLeft;
-							correctedPoint.X = guide.Position - (element.DocumentBounds.Left - element.DocumentPivot.X);
-						}
+						closestDistanceY = distBottom;
+						correctedPoint.Y = target - (bounds.Bottom - element.DocumentPivot.Y);
 					}
-					else
+				}
+			}
+
+			foreach (var target in targetsX)
+			{
+				float distLeft = MathF.Abs(bounds.Left - target);
+				float distRight = MathF.Abs(bounds.Right - target);
+
+				if(distLeft < distRight)
+				{
+					if(distLeft < snapTolerance && distLeft < closestDistanceX)
 					{
-						if (distRight < snapTolerance && distRight < closestDistanceX)
-						{
-							closestDistanceX = distRight;
-							correctedPoint.X = guide.Position - (element.DocumentBounds.Right - element.DocumentPivot.X);
-						}
+						closestDistanceX = distLeft;
+						correctedPoint.X = target - (bounds.Left - element.DocumentPivot.X);
+					}
+				}
+				else
+				{
+					if (distRight < snapTolerance && distRight < closestDistanceX)
+					{
+						closestDistanceX = distRight;
+						correctedPoint.X = target - (bounds.Right - element.DocumentPivot.X);
 					}
 				}
 			}

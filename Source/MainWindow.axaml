@@ -1,22 +1,22 @@
 <!--
-	Copyright (C) 2026 Sui_VT
-	Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
+Copyright (C) 2026 Sui_VT
+Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 -->
 
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:WhatSchedule.ViewModels"
-        xmlns:controls="clr-namespace:WhatSchedule.Controls"
-        xmlns:app="clr-namespace:WhatSchedule"
-        x:Class="WhatSchedule.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="WHAT SCHEDULE?!"
-        Width="1920" Height="1080"
-        WindowStartupLocation="CenterScreen"
-        WindowDecorations="BorderOnly"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="32"
-        Background="{x:Static app:ThemeDefinition.Background}">
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:vm="clr-namespace:WhatSchedule.ViewModels"
+		xmlns:controls="clr-namespace:WhatSchedule.Controls"
+		xmlns:app="clr-namespace:WhatSchedule"
+		x:Class="WhatSchedule.MainWindow"
+		x:DataType="vm:MainWindowViewModel"
+		Title="WHAT SCHEDULE?!"
+		Width="1920" Height="1080"
+		WindowStartupLocation="CenterScreen"
+		WindowDecorations="BorderOnly"
+		ExtendClientAreaToDecorationsHint="True"
+		ExtendClientAreaTitleBarHeightHint="32"
+		Background="{x:Static app:ThemeDefinition.Background}">
 
 	<Design.DataContext>
 		<vm:MainWindowViewModel />
@@ -147,6 +147,12 @@
 		<!--The activity filter sits at the end of the menu bar, because a native menu cannot hold controls.-->
 		<DockPanel DockPanel.Dock="Top">
 			<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+				<Button Width="28" Height="24" Padding="0" Margin="0,0,4,0" VerticalAlignment="Center">
+					<Rectangle Width="14" Height="14" Fill="White" />
+				</Button>
+				<Button Width="28" Height="24" Padding="0" VerticalAlignment="Center">
+					<Rectangle Width="14" Height="14" Fill="Red" />
+				</Button>
 				<TextBlock Text="Display filter:" Margin="12,0,6,0" VerticalAlignment="Center" FontSize="12"
 						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 				<ComboBox x:Name="TagFilter" Margin="0,2,12,2" VerticalAlignment="Center"

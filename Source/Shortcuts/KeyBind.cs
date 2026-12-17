@@ -13,8 +13,9 @@ internal sealed class KeyBind
 	{
 		Selection,
 		Anchor,
+		Undo,
+		Redo,
 	}
-
 
 	[JsonProperty("key")]
 	[JsonConverter(typeof(StringEnumConverter))]
@@ -24,7 +25,42 @@ internal sealed class KeyBind
 	[JsonConverter(typeof(StringEnumConverter))]
 	public KeyModifiers Modifiers { get; set; } = KeyModifiers.None;
 
+	[JsonIgnore]
+	public bool IsBound => Key != Key.None;
+
+	/// <summary>The bind as "Q" or "Ctrl+Shift+Z", which the settings window and the menu show.</summary>
+	[JsonIgnore]
+	public string DisplayText
+	{
+		get
+		{
+			if (!IsBound)
+				return "Not bound";
+
+			var parts = new List<string>(4);
+			if (Modifiers.HasFlag(KeyModifiers.Control))
+				parts.Add("Ctrl");
+			if (Modifiers.HasFlag(KeyModifiers.Shift))
+				parts.Add("Shift");
+			if (Modifiers.HasFlag(KeyModifiers.Alt))
+				parts.Add("Alt");
+			if (Modifiers.HasFlag(KeyModifiers.Meta))
+				parts.Add("Win");
+			parts.Add(Key.ToString());
+
+			return string.Join("+", parts);
+		}
+	}
+
 	public bool Matches(Key key, KeyModifiers modifiers) => Key == key && Modifiers == modifiers;
 
 	public static KeyBind Single(Key key) => new() { Key = key };
+
+	public KeyBind Duplicate() => new() { Key = Key, Modifiers = Modifiers };
+
+	public static bool IsModifierKey(Key key) => key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl
+		or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
+
+	//A bare modifier key is no gesture on its own, so such a bind shows no shortcut in the menu.
+	public KeyGesture? ToGesture() => IsBound && !IsModifierKey(Key) ? new KeyGesture(Key, Modifiers) : null;
 }

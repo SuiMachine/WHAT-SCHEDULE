@@ -40,6 +40,8 @@ public partial class MainWindow : Window
 		if (DataContext is MainWindowViewModel viewModel)
 			viewModel.StorageProvider = StorageProvider;
 
+		RefreshMenuGestures();
+
 		_ = ShowLegalNoticeOnFirstRunAsync();
 	}
 
@@ -104,7 +106,7 @@ public partial class MainWindow : Window
 	/// <summary>Applies a canvas tool and lights the top bar button standing for it.</summary>
 	private void SetCanvasTool(bool anchorMode)
 	{
-		Canvas.AnchorMode = anchorMode;
+		Canvas.IsAnchorMode = anchorMode;
 		AnchorModeButton.Classes.Set("active", anchorMode);
 		SelectModeButton.Classes.Set("active", !anchorMode);
 	}
@@ -127,11 +129,27 @@ public partial class MainWindow : Window
 			case KeyBind.KeyAction.Anchor:
 				SetCanvasTool(anchorMode: true);
 				break;
+			case KeyBind.KeyAction.Undo:
+				Canvas.Undo();
+				break;
+			case KeyBind.KeyAction.Redo:
+				Canvas.Redo();
+				break;
 			default:
 				return;
 		}
 
 		e.Handled = true;
+	}
+
+	/// <summary>Labels the Edit menu's undo and redo with their current binds, since both are rebindable now.</summary>
+	private void RefreshMenuGestures()
+	{
+		if (DataContext is not MainWindowViewModel viewModel)
+			return;
+
+		viewModel.UndoGesture = keyBinds.Undo.ToGesture();
+		viewModel.RedoGesture = keyBinds.Redo.ToGesture();
 	}
 
 	/// <summary>Cancels the close and asks the user to confirm it; the window closes only once the user confirms.</summary>
@@ -166,7 +184,8 @@ public partial class MainWindow : Window
 	private async void OnAboutClick(object? sender, EventArgs e) => await AboutDialog.ShowAsync(this);
 	private async void OnSettingsClick(object? sender, System.EventArgs e)
 	{
-		await SettingsWindow.ShowAsync(this);
+		await SettingsWindow.ShowAsync(this, keyBinds);
+		RefreshMenuGestures();
 	}
 	private async void OnPrivacyInformationClick(object? sender, EventArgs e) => await PrivacyInformationDialog.ShowAsync(this);
 

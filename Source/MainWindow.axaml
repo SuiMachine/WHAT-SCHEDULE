@@ -72,9 +72,7 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 		<KeyBinding Gesture="Ctrl+O" Command="{Binding LoadCommand}" />
 		<KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
 		<KeyBinding Gesture="Ctrl+E" Command="{Binding ExportCommand}" />
-		<!--The canvas handles these itself when it has focus and marks them handled; these cover the rest of the window.-->
-		<KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
-		<KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+		<!--Undo and redo are rebindable, so the window's key handler runs them instead of a fixed gesture here.-->
 	</Window.KeyBindings>
 
 	<NativeMenu.Menu>
@@ -97,8 +95,8 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 			<NativeMenuItem Header="Edit" x:DataType="vm:MainWindowViewModel">
 				<NativeMenuItem.Menu>
 					<NativeMenu x:DataType="vm:MainWindowViewModel">
-						<NativeMenuItem Header="{Binding UndoHeader}" Command="{Binding UndoCommand}" Gesture="Ctrl+Z" />
-						<NativeMenuItem Header="{Binding RedoHeader}" Command="{Binding RedoCommand}" Gesture="Ctrl+Y" />
+						<NativeMenuItem Header="{Binding UndoHeader}" Command="{Binding UndoCommand}" Gesture="{Binding UndoGesture}" />
+						<NativeMenuItem Header="{Binding RedoHeader}" Command="{Binding RedoCommand}" Gesture="{Binding RedoGesture}" />
 						<NativeMenuItemSeparator />
 						<!--Copy, cut and paste act on the canvas selection; the shortcuts themselves are handled by the canvas.-->
 						<NativeMenuItem Header="Cut" Click="OnCutClick" Gesture="Ctrl+X" />

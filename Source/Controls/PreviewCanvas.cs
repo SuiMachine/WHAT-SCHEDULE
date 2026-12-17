@@ -82,20 +82,15 @@ public class PreviewCanvas : Control, IDisposable
 
 	private IPointerDrag? activeDrag;
 
-	/// <summary>
-	/// Whether the canvas moves anchors instead of transforming elements: a press selects the element under the
-	/// pointer and the drag places where it rotates around, with none of the move, scale, rotate and crop interactions
-	/// offered. The top bar's red button switches it on and the white one switches it off.
-	/// </summary>
-	public bool AnchorMode
+	public bool IsAnchorMode
 	{
-		get => anchorMode;
+		get => isAnchorMode;
 		set
 		{
-			if (anchorMode == value)
+			if (isAnchorMode == value)
 				return;
 
-			anchorMode = value;
+			isAnchorMode = value;
 			//The two modes own the canvas one at a time, so a mask edit session settles as its own undo entry.
 			if (value)
 				EndMaskEdit();
@@ -105,7 +100,7 @@ public class PreviewCanvas : Control, IDisposable
 		}
 	}
 
-	private bool anchorMode;
+	private bool isAnchorMode;
 
 	/// <summary>The element nudged with the arrow keys and its state when the nudging began, so a whole key hold records as one undo entry.</summary>
 	private (CanvasElement Element, CanvasElement.ElementState Start)? arrowNudge;
@@ -405,24 +400,24 @@ public class PreviewCanvas : Control, IDisposable
 				PasteClipboard();
 				e.Handled = true;
 			}
-			else if (e.Key == Key.Z)
-			{
-				//Undo or redo would rewrite the edited group mid-session, so the session settles as its own entry first.
-				EndMaskEdit();
-				//Ctrl+Shift+Z redoes, like Ctrl+Y does.
-				if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-					document.History.Redo(document);
-				else
-					document.History.Undo(document);
-				e.Handled = true;
-			}
-			else if (e.Key == Key.Y)
-			{
-				EndMaskEdit();
-				document.History.Redo(document);
-				e.Handled = true;
-			}
 		}
+	}
+
+	/// <summary>Reverts the last change recorded on the document, which the window's rebindable undo shortcut calls.</summary>
+	public void Undo()
+	{
+		//Undo would rewrite the edited group mid-session, so the session settles as its own entry first.
+		EndMaskEdit();
+		if (Document is { } document)
+			document.History.Undo(document);
+	}
+
+	/// <summary>Re-applies the change undo took away, which the window's rebindable redo shortcut calls.</summary>
+	public void Redo()
+	{
+		EndMaskEdit();
+		if (Document is { } document)
+			document.History.Redo(document);
 	}
 
 	/// <summary>Copies the selected element to the internal clipboard, converting its local transform to the document root; Ctrl+C and Edit &gt; Copy.</summary>
@@ -684,7 +679,7 @@ public class PreviewCanvas : Control, IDisposable
 
 		activeDrag = drag;
 		//The anchor mode has no crop to preview, so Control never shows what the crop hides there.
-		Selection.ShowCropBounds = !anchorMode && (drag is ElementCropDrag ||
+		Selection.ShowCropBounds = !isAnchorMode && (drag is ElementCropDrag ||
 			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement));
 		e.Pointer.Capture(this);
 		Cursor = drag.Cursor;
@@ -740,7 +735,7 @@ public class PreviewCanvas : Control, IDisposable
 				return new PanDrag(this, position);
 			}
 
-			if (anchorMode)
+			if (isAnchorMode)
 				return BeginAnchorDrag(position, clickCount);
 
 			if (Selection.SelectedElement is not null && Selection.HitTestRotateHandle(position, imageRect, Viewport.Scale))
@@ -860,7 +855,7 @@ public class PreviewCanvas : Control, IDisposable
 		if (activeDrag is null)
 		{
 			var showCrop = Selection.ShowCropBounds;
-			Selection.ShowCropBounds = !anchorMode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
+			Selection.ShowCropBounds = !isAnchorMode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
 			if (Selection.ShowCropBounds != showCrop)
 				InvalidateVisual();
 
@@ -892,7 +887,7 @@ public class PreviewCanvas : Control, IDisposable
 			pointer.Capture(null);
 		}
 
-		var showCrop = !anchorMode && modifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
+		var showCrop = !isAnchorMode && modifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
 		if (Selection.ShowCropBounds != showCrop)
 		{
 			Selection.ShowCropBounds = showCrop;
@@ -956,7 +951,7 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 		}
 
-		if (anchorMode)
+		if (isAnchorMode)
 		{
 			//The anchor mode places the anchor of the element under the pointer; guides stay draggable in it.
 			if (GuideLayer.HitTest(position, document, imageRect, Viewport.Scale) is { } hoveredGuide)
@@ -1063,7 +1058,7 @@ public class PreviewCanvas : Control, IDisposable
 		if (MaskEditGroup is { } editing)
 			MaskLayer.Draw(context, editing, imageRect, Viewport.Scale);
 		else
-			Selection.Draw(context, imageRect, Viewport.Scale, !anchorMode);
+			Selection.Draw(context, imageRect, Viewport.Scale, !isAnchorMode);
 		GuideLayer.Draw(context, ContentRect, imageRect, Viewport.Scale, document);
 		Rulers.Draw(context, bounds, imageRect, new Size(document.Width, document.Height), Viewport.Scale);
 		RulerRenderer.DrawBorders(context, bounds);

@@ -21,7 +21,7 @@ namespace WhatSchedule.Controls.Dialogs
 			Opened += (_, _) => SizeToContent = SizeToContent.Manual;
 			Background = ThemeDefinition.Background;
 
-			var close = new Button { Content = "Close"};
+			var close = new Button { Content = "Close" };
 			close.Click += (_, _) => Close(null);
 			List<string> data =
 			[
@@ -31,7 +31,7 @@ namespace WhatSchedule.Controls.Dialogs
 				"The data is stored in following locations:",
 			];
 
-			if(OperatingSystem.IsWindows())
+			if (OperatingSystem.IsWindows())
 			{
 				data.AddRange(@"HKEY_CURRENT_USER\Software\WHAT SCHEDULE",
 					$"{Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WHAT SCHEDULE")}");

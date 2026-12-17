@@ -33,7 +33,7 @@ namespace WhatSchedule.Utils
 		{
 			InlineCollection runs = [];
 
-			foreach(var text in texts)
+			foreach (var text in texts)
 			{
 				if (string.IsNullOrEmpty(text))
 					continue;
@@ -86,7 +86,7 @@ namespace WhatSchedule.Utils
 				if (string.IsNullOrEmpty(run.Text) || run.Text == "\n")
 					runs.RemoveAt(runs.Count - 1);
 			}
-			
+
 			return runs;
 		}
 	}

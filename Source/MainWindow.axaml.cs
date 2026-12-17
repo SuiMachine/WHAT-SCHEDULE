@@ -10,6 +10,7 @@ using System.Diagnostics;
 using WhatSchedule.Controls.Dialogs;
 using WhatSchedule.Documents;
 using WhatSchedule.Elements;
+using WhatSchedule.Shortcuts;
 using WhatSchedule.TwitchAPI;
 using WhatSchedule.ViewModels;
 
@@ -20,13 +21,17 @@ public partial class MainWindow : Window
 	private bool closeConfirmed;
 	private bool showingClosePrompt;
 
+	private readonly KeyBinds keyBinds;
+
 	public MainWindow()
 	{
 		InitializeComponent();
+		keyBinds = KeyBinds.Load();
 		Inspector.Bind(Canvas);
 		Hierarchy.Bind(Canvas);
 		//The canvas starts in the select tool, so its button is the lit one.
 		SetCanvasTool(anchorMode: false);
+		AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 	}
 
 	protected override void OnOpened(EventArgs e)
@@ -102,6 +107,31 @@ public partial class MainWindow : Window
 		Canvas.AnchorMode = anchorMode;
 		AnchorModeButton.Classes.Set("active", anchorMode);
 		SelectModeButton.Classes.Set("active", !anchorMode);
+	}
+
+	/// <summary>Runs a rebound shortcut on the canvas tools; text fields keep the keys for typing instead.</summary>
+	private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+	{
+		if (e.Handled)
+			return;
+
+		//Q and W are ordinary letters while the user types a title or a number, so those fields win over the bind.
+		if (FocusManager?.GetFocusedElement() is TextBox or NumericUpDown)
+			return;
+
+		switch (keyBinds.FindAction(e.Key, e.KeyModifiers))
+		{
+			case KeyBind.KeyAction.Selection:
+				SetCanvasTool(anchorMode: false);
+				break;
+			case KeyBind.KeyAction.Anchor:
+				SetCanvasTool(anchorMode: true);
+				break;
+			default:
+				return;
+		}
+
+		e.Handled = true;
 	}
 
 	/// <summary>Cancels the close and asks the user to confirm it; the window closes only once the user confirms.</summary>

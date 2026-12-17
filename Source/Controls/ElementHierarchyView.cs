@@ -10,24 +10,11 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using System.Globalization;
 using WhatSchedule.Controls.Dialogs;
-using WhatSchedule.Documents;
 using WhatSchedule.Elements;
 using static WhatSchedule.ThemeDefinition.HierarchyView;
 
 namespace WhatSchedule.Controls;
 
-/// <summary>
-/// The document's element tree, docked under the inspector: the topmost element of each container is
-/// listed first with a group's children indented below it, and a group's chevron hides or shows them,
-/// since group contents are often many. The top edge resizes the view, clicking a row selects
-/// the element on the canvas, and dragging a row either drops it on the insertion line between rows — landing
-/// at that exact spot, which reorders it among its own level, moves it into the group whose elements surround
-/// the spot, or leaves its group for the root level — or onto a row: anywhere on a group's row it joins
-/// that group at the top, onto a plain row's mid band the two are wrapped in a new group. Right-clicking
-/// a row opens a menu that tags, locks, hides, renames or deletes its element; a locked element cannot be moved
-/// or scaled directly on the canvas, only carried by its group, and a hidden element stays out of the document
-/// until it is shown again. Every change is recorded in the document's undo history.
-/// </summary>
 public sealed class ElementHierarchyView : Control
 {
 	/// <summary>One display row of the tree: the element, its nesting depth, its container and its position in the container's rendering order.</summary>

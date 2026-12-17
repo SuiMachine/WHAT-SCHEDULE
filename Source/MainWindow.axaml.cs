@@ -130,9 +130,14 @@ public partial class MainWindow : Window
 		}
 	}
 
+
 	private void OnExitClick(object? sender, EventArgs e) => Close();
 
 	private async void OnAboutClick(object? sender, EventArgs e) => await AboutDialog.ShowAsync(this);
+	private async void OnSettingsClick(object? sender, System.EventArgs e)
+	{
+		await SettingsWindow.ShowAsync(this);
+	}
 	private async void OnPrivacyInformationClick(object? sender, EventArgs e) => await PrivacyInformationDialog.ShowAsync(this);
 
 	private async void OnIssuesTrackerClick(object? sender, EventArgs e)
@@ -142,7 +147,7 @@ public partial class MainWindow : Window
 			FileName = "https://github.com/SuiMachine/WHAT-SCHEDULE/issues",
 			UseShellExecute = true
 		});
-	}	
+	}
 
 	//The picked week and its date culture land on the document, so the days' date variables follow the selection.
 	private async void OnSelectWeekClick(object? sender, EventArgs e)
@@ -210,7 +215,7 @@ public partial class MainWindow : Window
 			{
 				var dayToCheck = weekStart.AddDays(dayOffset);
 				var find = import.FirstOrDefault(x => DateOnly.FromDateTime(x.start_time.GetValueOrDefault()) == dayToCheck);
-				if(find == null)
+				if (find == null)
 					day.IsStreaming = false;
 				else
 				{

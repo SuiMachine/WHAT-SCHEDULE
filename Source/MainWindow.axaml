@@ -88,6 +88,8 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 						<NativeMenuItem Header="Import PSD..." Click="OnImportPsdClick" />
 						<NativeMenuItem Header="Export..." Command="{Binding ExportCommand}" Gesture="Ctrl+E" />
 						<NativeMenuItemSeparator />
+						<NativeMenuItem Header="Settings..." Click="OnSettingsClick" />
+						<NativeMenuItemSeparator />
 						<NativeMenuItem Header="Exit" Click="OnExitClick" />
 					</NativeMenu>
 				</NativeMenuItem.Menu>

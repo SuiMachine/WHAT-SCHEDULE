@@ -108,8 +108,8 @@ internal sealed class ElementMoveDrag : IPointerDrag
 			(float)((position.Y - startPosition.Y) / scale));
 		element.Position = element.DocumentToParent(startAnchor + delta);
 
-		if ((e.KeyModifiers & KeyModifiers.Control) == 0)
-			element.Position = element.Position.Snap();
+		//Moves always land on whole document pixels; Control belongs to the crop, which drags the selection's edges.
+		element.Position = element.Position.Snap();
 
 		if ((e.KeyModifiers & KeyModifiers.Shift) != 0)
 			element.Position = element.Position.SnapPointToGuides(canvas, element);
@@ -287,6 +287,130 @@ internal sealed class ElementRotateDrag : IPointerDrag
 	}
 }
 
+/// <summary>
+/// Places the selected element's rotation anchor where the pointer stands, in the element's own frame. The element
+/// itself never moves — only what its rotation goes around does — and the whole drag records as one undo entry,
+/// like a move does.
+/// </summary>
+internal sealed class AnchorDrag : IPointerDrag
+{
+	/// <summary>How close the pointer must be to a guide, or to one of the box's reference points, in screen pixels, for Alt or Shift to snap the anchor onto it.</summary>
+	private const double SnapDistance = 10;
+
+	private readonly PreviewCanvas canvas;
+	private readonly CanvasElement element;
+	private readonly SKPoint startPosition;
+	private readonly SKPoint? startAnchor;
+	private readonly CanvasElement.ElementState startState;
+
+	public AnchorDrag(PreviewCanvas canvas, CanvasElement element)
+	{
+		this.canvas = canvas;
+		this.element = element;
+		startPosition = element.Position;
+		startAnchor = element.Anchor;
+		startState = element.CaptureState();
+	}
+
+	public Cursor Cursor => CanvasCursors.Anchor;
+
+	public void Move(Point position, PointerEventArgs e)
+	{
+		var document = canvas.Document;
+		if (document is null)
+			return;
+
+		//Every step starts from the element as it was when the drag began, so the anchor follows the pointer exactly
+		//even though placing it shifts the element's own frame to keep the element itself in place.
+		element.Position = startPosition;
+		element.Anchor = startAnchor;
+
+		var point = canvas.Viewport.ScreenToDocument(position, canvas.GetImageRect(document));
+		element.MoveAnchor(Snap(point, e.KeyModifiers, canvas.Viewport.Scale));
+		document.RaiseChanged();
+	}
+
+	public void Release(Point position)
+	{
+		canvas.Document?.RecordStateChange(element, startState, "Anchor " + element.Kind);
+	}
+
+	/// <summary>The anchor to place for a pointer at <paramref name="documentPoint"/>: the point read into the element's
+	/// own frame, snapped onto the closest guide while Alt is held, or onto the closest of the box's corners, edge
+	/// midpoints and center while Shift is — each within a small screen distance.</summary>
+	private SKPoint Snap(SKPoint documentPoint, KeyModifiers keyModifiers, double scale)
+	{
+		var tolerance = (float)(SnapDistance / scale);
+
+		//Guides are document-space lines, so the pointer is snapped there before it is read into the element's own
+		//frame: the pivot then lands on the guide whatever the element's own rotation and scaling are.
+		if (keyModifiers.HasFlag(KeyModifiers.Alt))
+			return element.ToAnchorSpace(SnapToGuides(documentPoint, tolerance));
+
+		var anchor = element.ToAnchorSpace(documentPoint);
+		if (!keyModifiers.HasFlag(KeyModifiers.Shift))
+			return anchor;
+
+		var box = element.AnchorBounds;
+		return new SKPoint(
+			Nearest(anchor.X, [box.Left, box.MidX, box.Right], tolerance),
+			Nearest(anchor.Y, [box.Top, box.MidY, box.Bottom], tolerance));
+	}
+
+	/// <summary><paramref name="point"/>, in document pixels, with each axis moved onto the closest guide within
+	/// <paramref name="tolerance"/> and left where it is when no guide is that close.</summary>
+	private SKPoint SnapToGuides(SKPoint point, float tolerance)
+	{
+		if (canvas.Document is not { } document)
+			return point;
+
+		var snapped = point;
+		var closestX = tolerance;
+		var closestY = tolerance;
+		foreach (var guide in document.Guides)
+		{
+			if (guide.IsHorizontal)
+			{
+				var distance = MathF.Abs(point.Y - guide.Position);
+				if (distance <= closestY)
+				{
+					closestY = distance;
+					snapped.Y = guide.Position;
+				}
+			}
+			else
+			{
+				var distance = MathF.Abs(point.X - guide.Position);
+				if (distance <= closestX)
+				{
+					closestX = distance;
+					snapped.X = guide.Position;
+				}
+			}
+		}
+
+		return snapped;
+	}
+
+	/// <summary><paramref name="value"/> moved onto the closest of <paramref name="candidates"/> within <paramref name="tolerance"/>, or kept as it is.</summary>
+	private static float Nearest(float value, float[] candidates, float tolerance)
+	{
+		var nearest = value;
+		var nearestDistance = tolerance;
+		foreach (var candidate in candidates)
+		{
+			var distance = MathF.Abs(value - candidate);
+			if (distance <= nearestDistance)
+			{
+				nearest = candidate;
+				nearestDistance = distance;
+			}
+		}
+
+		return nearest;
+	}
+}
+
 internal sealed class GuideDrag : IPointerDrag
 {
 	private readonly PreviewCanvas canvas;
@@ -349,9 +473,7 @@ internal sealed class MaskMoveDrag : IPointerDrag
 		if (document is null || group.Mask is not { } vertices)
 			return;
 
-		var cursor = group.ToLocal(canvas.Viewport.ScreenToDocument(position, canvas.GetImageRect(document)));
-		if ((e.KeyModifiers & KeyModifiers.Control) == 0)
-			cursor = cursor.Snap();
+		var cursor = group.ToLocal(canvas.Viewport.ScreenToDocument(position, canvas.GetImageRect(document))).Snap();
 
 		var delta = cursor - startCursor;
 		for (var i = 0; i < vertices.Count; i++)
@@ -390,11 +512,7 @@ internal sealed class MaskVertexDrag : IPointerDrag
 		if (document is null || group.Mask is not { } vertices || index >= vertices.Count)
 			return;
 
-		var cursor = group.ToLocal(canvas.Viewport.ScreenToDocument(position, canvas.GetImageRect(document)));
-		if ((e.KeyModifiers & KeyModifiers.Control) == 0)
-			cursor = cursor.Snap();
-
-		vertices[index] = cursor;
+		vertices[index] = group.ToLocal(canvas.Viewport.ScreenToDocument(position, canvas.GetImageRect(document))).Snap();
 		document.RaiseChanged();
 	}
 

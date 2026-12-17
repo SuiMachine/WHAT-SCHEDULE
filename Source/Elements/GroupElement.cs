@@ -75,18 +75,34 @@ public sealed class GroupElement : CanvasElement
 		}
 	}
 
-	/// <summary>Groups rotate around their content origin, which <see cref="RebaseToContentBounds"/> keeps at the center of the bounds.</summary>
-	protected override SKPoint Pivot => SKPoint.Empty;
+	/// <summary>A group's content space is its own frame, so an anchor is measured from the content origin, which <see cref="RebaseToContentBounds"/> keeps at the center of the bounds.</summary>
+	protected override SKPoint FrameOrigin => SKPoint.Empty;
 
-	/// <summary>Places the group's content space into its parent: the origin moves to the local position, then the content rotates and scales around it.</summary>
+	/// <summary>Until an anchor is placed the group rotates around its content origin, which <see cref="RebaseToContentBounds"/> keeps at the center of the bounds.</summary>
+	protected override SKPoint DefaultAnchor => SKPoint.Empty;
+
+	/// <summary>Places the group's content space into its parent: the content scales and rotates around its anchor, and the anchor lands on the local position.</summary>
 	public override SKPoint ToParentSpace(SKPoint point) =>
-		Position + RotateVector(new SKPoint(point.X * ScaleX, point.Y * ScaleY), Rotation);
+		Position + RotateVector(new SKPoint((point.X - Pivot.X) * ScaleX, (point.Y - Pivot.Y) * ScaleY), Rotation);
 
 	/// <summary>The inverse of <see cref="ToParentSpace"/>.</summary>
 	public override SKPoint ToContentSpace(SKPoint point)
 	{
 		var rotated = RotateVector(point - Position, -Rotation);
-		return new SKPoint(ScaleX != 0 ? rotated.X / ScaleX : rotated.X, ScaleY != 0 ? rotated.Y / ScaleY : rotated.Y);
+		return new SKPoint(
+			Pivot.X + (ScaleX != 0 ? rotated.X / ScaleX : rotated.X),
+			Pivot.Y + (ScaleY != 0 ? rotated.Y / ScaleY : rotated.Y));
+	}
+
+	/// <summary>
+	/// Moves the group's rotation anchor without moving the content: the local position absorbs the shift, since the
+	/// content is placed by anchoring it at the anchor, so only what a rotation goes around changes.
+	/// </summary>
+	public override void MoveAnchor(SKPoint? anchor)
+	{
+		var shift = (anchor ?? DefaultAnchor) - RotationAnchor;
+		Anchor = anchor;
+		Position += RotateVector(new SKPoint(shift.X * ScaleX, shift.Y * ScaleY), Rotation);
 	}
 
 	/// <summary>Draws the children inside the group's transform, clipped to the vector mask polygon when one is
@@ -98,6 +114,7 @@ public sealed class GroupElement : CanvasElement
 		canvas.Translate(Position.X, Position.Y);
 		canvas.RotateDegrees(Rotation);
 		canvas.Scale(ScaleX, ScaleY);
+		canvas.Translate(-Pivot.X, -Pivot.Y);
 		if (Mask is { Count: >= 3 } vertices)
 		{
 			using var clip = new SKPath();
@@ -114,7 +131,7 @@ public sealed class GroupElement : CanvasElement
 		canvas.RestoreToCount(count);
 	}
 
-	public override ScaleState BeginScale() => new GroupScaleState(ContentBounds, Position, Rotation, ScaleX, ScaleY);
+	public override ScaleState BeginScale() => new GroupScaleState(ContentBounds, Position, Rotation, ScaleX, ScaleY, Pivot);
 
 	/// <summary>Scales the group's content: the content space grows, so the children keep their coordinates and render larger.</summary>
 	internal override void BakeScale(SKPoint factor)
@@ -136,7 +153,7 @@ public sealed class GroupElement : CanvasElement
 	{
 		var anchor = SelectionLayer.GetAnchor(start.Bounds, corner);
 		var grabbed = SelectionLayer.GetCorner(start.Bounds, corner);
-		var anchorParent = start.Position + RotateVector(new SKPoint(anchor.X * start.ScaleX, anchor.Y * start.ScaleY), start.Rotation);
+		var anchorParent = start.Position + RotateVector(new SKPoint((anchor.X - start.Pivot.X) * start.ScaleX, (anchor.Y - start.Pivot.Y) * start.ScaleY), start.Rotation);
 
 		//The cursor is brought into the group's unrotated axes so each axis scales independently of the group's rotation.
 		var offset = RotateVector(cursor - anchorParent, -start.Rotation);
@@ -147,15 +164,15 @@ public sealed class GroupElement : CanvasElement
 		ScaleX = Math.Max(MinScale, scaleX);
 		ScaleY = Math.Max(MinScale, scaleY);
 
-		//The pinned anchor decides where the content origin lands in the parent's space.
-		Position = anchorParent - RotateVector(new SKPoint(anchor.X * ScaleX, anchor.Y * ScaleY), Rotation);
+		//The pinned anchor decides where the content's own anchor lands in the parent's space.
+		Position = anchorParent - RotateVector(new SKPoint((anchor.X - Pivot.X) * ScaleX, (anchor.Y - Pivot.Y) * ScaleY), Rotation);
 	}
 
 	/// <summary>
-	/// Shifts the whole content so the bounding box is centered on the content origin and moves <see cref="Position"/>
-	/// through the group's own transform, so nothing moves on screen; returns the applied content-space shift,
-	/// which is empty when the box is already centered. Rotation pivots around the content origin, so this
-	/// re-anchors it to the center of the box whenever the content grows or shrinks.
+	/// Shifts the whole content so the bounding box is centered on the content origin, so nothing moves on screen;
+	/// returns the applied content-space shift, which is empty when the box is already centered. An anchor placed
+	/// in the content space moves with the content it is pinned to; without one the group keeps rotating around the
+	/// content origin, which the position compensates for.
 	/// </summary>
 	internal SKPoint RebaseToContentBounds()
 	{
@@ -172,7 +189,11 @@ public sealed class GroupElement : CanvasElement
 			for (var i = 0; i < vertices.Count; i++)
 				vertices[i] -= delta;
 
-		Position += RotateVector(new SKPoint(delta.X * ScaleX, delta.Y * ScaleY), Rotation);
+		if (Anchor is { } anchor)
+			Anchor = anchor - delta;
+		else
+			Position += RotateVector(new SKPoint(delta.X * ScaleX, delta.Y * ScaleY), Rotation);
+
 		return delta;
 	}
 
@@ -193,7 +214,7 @@ public sealed class GroupElement : CanvasElement
 	/// <summary>The index of <paramref name="child"/> in the group, or -1 when it is not in it.</summary>
 	internal int IndexOfChild(CanvasElement child) => children.IndexOf(child);
 
-	public override ElementState CaptureState() => new GroupElementState(Position, Rotation, ScaleX, ScaleY, Mask?.ToArray());
+	public override ElementState CaptureState() => new GroupElementState(Position, Rotation, ScaleX, ScaleY, Mask?.ToArray(), Anchor);
 
 	public override void RestoreState(ElementState state)
 	{
@@ -202,6 +223,7 @@ public sealed class GroupElement : CanvasElement
 
 		Position = snapshot.Position;
 		Rotation = snapshot.Rotation;
+		Anchor = snapshot.Anchor;
 		ScaleX = snapshot.ScaleX;
 		ScaleY = snapshot.ScaleY;
 		//The snapshot's array is copied, so later mask edits never rewrite what undo restores from.
@@ -233,10 +255,10 @@ public sealed class GroupElement : CanvasElement
 	}
 
 	/// <summary>The group's frame and transform captured when a scale drag starts, so every drag step is applied relative to the group as it was.</summary>
-	public sealed record GroupScaleState(SKRect Bounds, SKPoint Position, float Rotation, float ScaleX, float ScaleY) : ScaleState;
+	public sealed record GroupScaleState(SKRect Bounds, SKPoint Position, float Rotation, float ScaleX, float ScaleY, SKPoint Pivot) : ScaleState;
 
 	/// <summary>Points compare by reference in records, so the undo history never compares mask snapshots for equality.</summary>
-	public sealed record GroupElementState(SKPoint Position, float Rotation, float ScaleX, float ScaleY, SKPoint[]? Mask) : ElementState;
+	public sealed record GroupElementState(SKPoint Position, float Rotation, float ScaleX, float ScaleY, SKPoint[]? Mask, SKPoint? Anchor) : ElementState;
 
 	public sealed class GroupElementData : ElementData
 	{

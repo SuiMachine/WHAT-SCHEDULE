@@ -157,7 +157,7 @@ public sealed class LabelElement : CanvasElement
 	{
 		var bounds = Bounds;
 		var count = canvas.Save();
-		canvas.RotateDegrees(Rotation, bounds.MidX, bounds.MidY);
+		canvas.RotateDegrees(Rotation, Pivot.X, Pivot.Y);
 		if (FlipX || FlipY)
 			canvas.Scale(FlipX ? -1 : 1, FlipY ? -1 : 1, bounds.MidX, bounds.MidY);
 		//The box is where the text is placed: the lines align to its width and the block sits
@@ -193,9 +193,10 @@ public sealed class LabelElement : CanvasElement
 		ShadowOffset = new SKPoint(ShadowOffset.X * factor.X, ShadowOffset.Y * factor.Y);
 		Width *= factor.X;
 		Height *= factor.Y;
+		BakeAnchor(factor);
 	}
 
-	public override ElementState CaptureState() => new LabelElementState(Position, Rotation, Width, Height, VerticalPlacement, Text, FontFamily, FontStyle, FontSize, LetterSpacing, Stretch, Skew, LineHeight, Alignment, Transform, TextColor, Opacity, GradientFill, GradientColor, GradientAngle, OutlineColor, OutlineWidth, OutlinePosition, SecondOutlineColor, SecondOutlineWidth, ShadowColor, ShadowBlur, ShadowOffset, ShadowBlendMode, GlowColor, GlowBlur, Blur, BlendMode, FlipX, FlipY);
+	public override ElementState CaptureState() => new LabelElementState(Position, Rotation, Width, Height, VerticalPlacement, Text, FontFamily, FontStyle, FontSize, LetterSpacing, Stretch, Skew, LineHeight, Alignment, Transform, TextColor, Opacity, GradientFill, GradientColor, GradientAngle, OutlineColor, OutlineWidth, OutlinePosition, SecondOutlineColor, SecondOutlineWidth, ShadowColor, ShadowBlur, ShadowOffset, ShadowBlendMode, GlowColor, GlowBlur, Blur, BlendMode, FlipX, FlipY, Anchor);
 
 	public override void BuildInspectorRows(IInspectorBuilder builder)
 	{
@@ -255,6 +256,7 @@ public sealed class LabelElement : CanvasElement
 
 		Position = snapshot.Position;
 		Rotation = snapshot.Rotation;
+		Anchor = snapshot.Anchor;
 		Width = snapshot.Width;
 		Height = snapshot.Height;
 		VerticalPlacement = snapshot.VerticalPlacement;
@@ -367,7 +369,7 @@ public sealed class LabelElement : CanvasElement
 
 	private sealed record LabelScaleState : ScaleState;
 
-	public sealed record LabelElementState(SKPoint Position, float Rotation, float? Width, float? Height, TextVerticalPlacement VerticalPlacement, string Text, string FontFamily, SKFontStyle FontStyle, float FontSize, float LetterSpacing, float Stretch, float Skew, float LineHeight, TextAlignment Alignment, TextTransform Transform, SKColor TextColor, float Opacity, bool GradientFill, SKColor GradientColor, float GradientAngle, SKColor OutlineColor, float OutlineWidth, OutlinePosition OutlinePosition, SKColor SecondOutlineColor, float SecondOutlineWidth, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKBlendMode ShadowBlendMode, SKColor GlowColor, float GlowBlur, float Blur, SKBlendMode BlendMode, bool FlipX, bool FlipY) : ElementState;
+	public sealed record LabelElementState(SKPoint Position, float Rotation, float? Width, float? Height, TextVerticalPlacement VerticalPlacement, string Text, string FontFamily, SKFontStyle FontStyle, float FontSize, float LetterSpacing, float Stretch, float Skew, float LineHeight, TextAlignment Alignment, TextTransform Transform, SKColor TextColor, float Opacity, bool GradientFill, SKColor GradientColor, float GradientAngle, SKColor OutlineColor, float OutlineWidth, OutlinePosition OutlinePosition, SKColor SecondOutlineColor, float SecondOutlineWidth, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKBlendMode ShadowBlendMode, SKColor GlowColor, float GlowBlur, float Blur, SKBlendMode BlendMode, bool FlipX, bool FlipY, SKPoint? Anchor) : ElementState;
 
 	/// <summary>Replaces every variable reference (e.g. "{Monday_Title}") with the value it currently produces
 	/// in the element's document; a name no variable defines keeps its braces, so a typo or a removed variable stays visible.</summary>

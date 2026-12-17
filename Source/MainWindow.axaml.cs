@@ -25,6 +25,8 @@ public partial class MainWindow : Window
 		InitializeComponent();
 		Inspector.Bind(Canvas);
 		Hierarchy.Bind(Canvas);
+		//The canvas starts in the select tool, so its button is the lit one.
+		SetCanvasTool(anchorMode: false);
 	}
 
 	protected override void OnOpened(EventArgs e)
@@ -87,6 +89,20 @@ public partial class MainWindow : Window
 	}
 
 	private void SetMaximized(bool maximized) => WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
+
+	/// <summary>Returns the canvas to the select tool, where elements are moved, scaled, rotated and cropped.</summary>
+	private void OnSelectModeClick(object? sender, RoutedEventArgs e) => SetCanvasTool(anchorMode: false);
+
+	/// <summary>Switches the canvas to the anchor tool, where a press selects an element and the drag places the point it rotates around.</summary>
+	private void OnAnchorModeClick(object? sender, RoutedEventArgs e) => SetCanvasTool(anchorMode: true);
+
+	/// <summary>Applies a canvas tool and lights the top bar button standing for it.</summary>
+	private void SetCanvasTool(bool anchorMode)
+	{
+		Canvas.AnchorMode = anchorMode;
+		AnchorModeButton.Classes.Set("active", anchorMode);
+		SelectModeButton.Classes.Set("active", !anchorMode);
+	}
 
 	/// <summary>Cancels the close and asks the user to confirm it; the window closes only once the user confirms.</summary>
 	protected override async void OnClosing(WindowClosingEventArgs e)

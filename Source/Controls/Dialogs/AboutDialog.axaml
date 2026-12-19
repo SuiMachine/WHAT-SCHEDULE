@@ -39,7 +39,7 @@
 									Foreground="{x:Static app:ThemeDefinition.Selection}" Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand">
 								<TextBlock Text="Sui_VT" />
 							</Button>
-							<TextBlock Text="Idea, C# programming, cleaning up AI generated code, design of the default template, additional icons." FontSize="12" TextWrapping="Wrap" Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
+							<TextBlock Text="Program idea, C# programming, cleaning up AI generated code and code verification, design of the default template, additional icons." FontSize="12" TextWrapping="Wrap" Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 						</StackPanel>
 					</Grid>
 				</StackPanel>

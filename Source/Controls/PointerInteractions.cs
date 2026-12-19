@@ -287,11 +287,6 @@ internal sealed class ElementRotateDrag : IPointerDrag
 	}
 }
 
-/// <summary>
-/// Places the selected element's rotation anchor where the pointer stands, in the element's own frame. The element
-/// itself never moves — only what its rotation goes around does — and the whole drag records as one undo entry,
-/// like a move does.
-/// </summary>
 internal sealed class AnchorDrag : IPointerDrag
 {
 	/// <summary>How close the pointer must be to a guide, or to one of the box's reference points, in screen pixels, for Alt or Shift to snap the anchor onto it.</summary>
@@ -335,9 +330,6 @@ internal sealed class AnchorDrag : IPointerDrag
 		canvas.Document?.RecordStateChange(element, startState, "Anchor " + element.Kind);
 	}
 
-	/// <summary>The anchor to place for a pointer at <paramref name="documentPoint"/>: the point read into the element's
-	/// own frame, snapped onto the closest guide while Alt is held, or onto the closest of the box's corners, edge
-	/// midpoints and center while Shift is — each within a small screen distance.</summary>
 	private SKPoint Snap(SKPoint documentPoint, KeyModifiers keyModifiers, double scale)
 	{
 		var tolerance = (float)(SnapDistance / scale);
@@ -357,8 +349,6 @@ internal sealed class AnchorDrag : IPointerDrag
 			Nearest(anchor.Y, [box.Top, box.MidY, box.Bottom], tolerance));
 	}
 
-	/// <summary><paramref name="point"/>, in document pixels, with each axis moved onto the closest guide within
-	/// <paramref name="tolerance"/> and left where it is when no guide is that close.</summary>
 	private SKPoint SnapToGuides(SKPoint point, float tolerance)
 	{
 		if (canvas.Document is not { } document)
@@ -445,11 +435,6 @@ internal sealed class GuideDrag : IPointerDrag
 	}
 }
 
-/// <summary>
-/// Moves the edited group's vector mask: the polygon follows the cursor by the same delta the cursor
-/// travels in the group's content space. The editing session records the whole edit as one undo entry
-/// when the mode is left, so the drag records nothing of its own.
-/// </summary>
 internal sealed class MaskMoveDrag : IPointerDrag
 {
 	private readonly PreviewCanvas canvas;
@@ -486,11 +471,6 @@ internal sealed class MaskMoveDrag : IPointerDrag
 	}
 }
 
-/// <summary>
-/// Drags one vertex of the edited group's vector mask to the cursor in the group's content space, which
-/// also absorbs the vertex a double-click on an edge just inserted: that insertion hands its index here.
-/// Like the mask move drag, this records nothing — the editing session owns the undo entry.
-/// </summary>
 internal sealed class MaskVertexDrag : IPointerDrag
 {
 	private readonly PreviewCanvas canvas;

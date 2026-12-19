@@ -1,22 +1,22 @@
 <!--
-	Copyright (C) 2026 Sui_VT
-	Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
+Copyright (C) 2026 Sui_VT
+Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 -->
 
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:WhatSchedule.ViewModels"
-        xmlns:controls="clr-namespace:WhatSchedule.Controls"
-        xmlns:app="clr-namespace:WhatSchedule"
-        x:Class="WhatSchedule.MainWindow"
-        x:DataType="vm:MainWindowViewModel"
-        Title="WHAT SCHEDULE?!"
-        Width="1920" Height="1080"
-        WindowStartupLocation="CenterScreen"
-        WindowDecorations="BorderOnly"
-        ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaTitleBarHeightHint="32"
-        Background="{x:Static app:ThemeDefinition.Background}">
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:vm="clr-namespace:WhatSchedule.ViewModels"
+		xmlns:controls="clr-namespace:WhatSchedule.Controls"
+		xmlns:app="clr-namespace:WhatSchedule"
+		x:Class="WhatSchedule.MainWindow"
+		x:DataType="vm:MainWindowViewModel"
+		Title="WHAT SCHEDULE?!"
+		Width="1920" Height="1080"
+		WindowStartupLocation="CenterScreen"
+		WindowDecorations="BorderOnly"
+		ExtendClientAreaToDecorationsHint="True"
+		ExtendClientAreaTitleBarHeightHint="32"
+		Background="{x:Static app:ThemeDefinition.Background}">
 
 	<Design.DataContext>
 		<vm:MainWindowViewModel />
@@ -52,6 +52,19 @@
 		<Style Selector="Window[WindowState=Maximized] Path#MaximizeGlyph">
 			<Setter Property="Data" Value="M0.5,0.5 L6.5,0.5 L6.5,6.5 L0.5,6.5 Z M3.5,3.5 L9.5,3.5 L9.5,9.5 L3.5,9.5 Z" />
 		</Style>
+		<!--The two canvas tools share a look; the one of the mode the canvas is in stays lit, so the mode is visible at a glance.-->
+		<Style Selector="Button.modeButton">
+			<Setter Property="Width" Value="28" />
+			<Setter Property="Height" Value="24" />
+			<Setter Property="Padding" Value="0" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="BorderBrush" Value="Transparent" />
+		</Style>
+		<Style Selector="Button.modeButton.active">
+			<Setter Property="Background" Value="#33FFFFFF" />
+			<Setter Property="BorderBrush" Value="{x:Static app:ThemeDefinition.Selection}" />
+		</Style>
 	</Window.Styles>
 
 	<Window.KeyBindings>
@@ -59,9 +72,7 @@
 		<KeyBinding Gesture="Ctrl+O" Command="{Binding LoadCommand}" />
 		<KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
 		<KeyBinding Gesture="Ctrl+E" Command="{Binding ExportCommand}" />
-		<!--The canvas handles these itself when it has focus and marks them handled; these cover the rest of the window.-->
-		<KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
-		<KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+		<!--Undo and redo are rebindable, so the window's key handler runs them instead of a fixed gesture here.-->
 	</Window.KeyBindings>
 
 	<NativeMenu.Menu>
@@ -75,6 +86,8 @@
 						<NativeMenuItem Header="Import PSD..." Click="OnImportPsdClick" />
 						<NativeMenuItem Header="Export..." Command="{Binding ExportCommand}" Gesture="Ctrl+E" />
 						<NativeMenuItemSeparator />
+						<NativeMenuItem Header="Settings..." Click="OnSettingsClick" />
+						<NativeMenuItemSeparator />
 						<NativeMenuItem Header="Exit" Click="OnExitClick" />
 					</NativeMenu>
 				</NativeMenuItem.Menu>
@@ -82,8 +95,8 @@
 			<NativeMenuItem Header="Edit" x:DataType="vm:MainWindowViewModel">
 				<NativeMenuItem.Menu>
 					<NativeMenu x:DataType="vm:MainWindowViewModel">
-						<NativeMenuItem Header="{Binding UndoHeader}" Command="{Binding UndoCommand}" Gesture="Ctrl+Z" />
-						<NativeMenuItem Header="{Binding RedoHeader}" Command="{Binding RedoCommand}" Gesture="Ctrl+Y" />
+						<NativeMenuItem Header="{Binding UndoHeader}" Command="{Binding UndoCommand}" Gesture="{Binding UndoGesture}" />
+						<NativeMenuItem Header="{Binding RedoHeader}" Command="{Binding RedoCommand}" Gesture="{Binding RedoGesture}" />
 						<NativeMenuItemSeparator />
 						<!--Copy, cut and paste act on the canvas selection; the shortcuts themselves are handled by the canvas.-->
 						<NativeMenuItem Header="Cut" Click="OnCutClick" Gesture="Ctrl+X" />
@@ -147,6 +160,14 @@
 		<!--The activity filter sits at the end of the menu bar, because a native menu cannot hold controls.-->
 		<DockPanel DockPanel.Dock="Top">
 			<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+				<Button x:Name="SelectModeButton" Classes="modeButton" Margin="0,0,4,0" VerticalAlignment="Center"
+						Click="OnSelectModeClick" ToolTip.Tip="Select: move, scale, rotate and crop elements">
+					<Rectangle Width="14" Height="14" Fill="White" />
+				</Button>
+				<Button x:Name="AnchorModeButton" Classes="modeButton" VerticalAlignment="Center"
+						Click="OnAnchorModeClick" ToolTip.Tip="Anchor: place where the selected element rotates around">
+					<Rectangle Width="14" Height="14" Fill="Red" />
+				</Button>
 				<TextBlock Text="Display filter:" Margin="12,0,6,0" VerticalAlignment="Center" FontSize="12"
 						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 				<ComboBox x:Name="TagFilter" Margin="0,2,12,2" VerticalAlignment="Center"

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 Sui_VT
 // Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 
+using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -179,6 +180,22 @@ public partial class MainWindowViewModel : ObservableObject
 	}
 
 	private string redoHeader = "Redo";
+
+	public KeyGesture? UndoGesture
+	{
+		get => undoGesture;
+		set => SetProperty(ref undoGesture, value);
+	}
+
+	private KeyGesture? undoGesture;
+
+	public KeyGesture? RedoGesture
+	{
+		get => redoGesture;
+		set => SetProperty(ref redoGesture, value);
+	}
+
+	private KeyGesture? redoGesture;
 
 	/// <summary>Re-evaluates whether undo and redo can run after the history or the document itself changed,
 	/// and re-names both commands after the change they would act on.</summary>

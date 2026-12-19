@@ -82,6 +82,26 @@ public class PreviewCanvas : Control, IDisposable
 
 	private IPointerDrag? activeDrag;
 
+	public bool IsAnchorMode
+	{
+		get => isAnchorMode;
+		set
+		{
+			if (isAnchorMode == value)
+				return;
+
+			isAnchorMode = value;
+			//The two modes own the canvas one at a time, so a mask edit session settles as its own undo entry.
+			if (value)
+				EndMaskEdit();
+			Selection.ShowCropBounds = false;
+			Cursor = Cursor.Default;
+			InvalidateVisual();
+		}
+	}
+
+	private bool isAnchorMode;
+
 	/// <summary>The element nudged with the arrow keys and its state when the nudging began, so a whole key hold records as one undo entry.</summary>
 	private (CanvasElement Element, CanvasElement.ElementState Start)? arrowNudge;
 
@@ -380,24 +400,24 @@ public class PreviewCanvas : Control, IDisposable
 				PasteClipboard();
 				e.Handled = true;
 			}
-			else if (e.Key == Key.Z)
-			{
-				//Undo or redo would rewrite the edited group mid-session, so the session settles as its own entry first.
-				EndMaskEdit();
-				//Ctrl+Shift+Z redoes, like Ctrl+Y does.
-				if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-					document.History.Redo(document);
-				else
-					document.History.Undo(document);
-				e.Handled = true;
-			}
-			else if (e.Key == Key.Y)
-			{
-				EndMaskEdit();
-				document.History.Redo(document);
-				e.Handled = true;
-			}
 		}
+	}
+
+	/// <summary>Reverts the last change recorded on the document, which the window's rebindable undo shortcut calls.</summary>
+	public void Undo()
+	{
+		//Undo would rewrite the edited group mid-session, so the session settles as its own entry first.
+		EndMaskEdit();
+		if (Document is { } document)
+			document.History.Undo(document);
+	}
+
+	/// <summary>Re-applies the change undo took away, which the window's rebindable redo shortcut calls.</summary>
+	public void Redo()
+	{
+		EndMaskEdit();
+		if (Document is { } document)
+			document.History.Redo(document);
 	}
 
 	/// <summary>Copies the selected element to the internal clipboard, converting its local transform to the document root; Ctrl+C and Edit &gt; Copy.</summary>
@@ -658,8 +678,9 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 
 		activeDrag = drag;
-		Selection.ShowCropBounds = drag is ElementCropDrag ||
-			(e.KeyModifiers.HasFlag(KeyModifiers.Alt) && Selection.SelectedElement is ImageElement);
+		//The anchor mode has no crop to preview, so Control never shows what the crop hides there.
+		Selection.ShowCropBounds = !isAnchorMode && (drag is ElementCropDrag ||
+			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement));
 		e.Pointer.Capture(this);
 		Cursor = drag.Cursor;
 		InvalidateVisual();
@@ -714,14 +735,17 @@ public class PreviewCanvas : Control, IDisposable
 				return new PanDrag(this, position);
 			}
 
+			if (isAnchorMode)
+				return BeginAnchorDrag(position, clickCount);
+
 			if (Selection.SelectedElement is not null && Selection.HitTestRotateHandle(position, imageRect, Viewport.Scale))
 				return new ElementRotateDrag(this, position);
 
 			if (Selection.SelectedElement is not null && Selection.HitTestHandle(position, imageRect, Viewport.Scale) is { } corner)
 				return new ElementScaleDrag(this, corner);
 
-			//Alt and an edge of the selection crops the image instead of scaling it.
-			if (Selection.SelectedElement is ImageElement && modifiers.HasFlag(KeyModifiers.Alt) &&
+			//Control and an edge of the selection crops the image instead of scaling it.
+			if (Selection.SelectedElement is ImageElement && modifiers.HasFlag(KeyModifiers.Control) &&
 				Selection.HitTestEdge(position, imageRect, Viewport.Scale) is { } edge)
 				return new ElementCropDrag(this, edge);
 
@@ -738,6 +762,35 @@ public class PreviewCanvas : Control, IDisposable
 				//the pointer: pressing it pans the view instead. Unlock it in the hierarchy's row menu.
 				return target.IsLocked ? new PanDrag(this, position) : new ElementMoveDrag(this, target, position);
 			}
+		}
+
+		if (Selection.SelectedElement is not null)
+		{
+			Selection.SelectedElement = null;
+			InvalidateVisual();
+		}
+
+		return new PanDrag(this, position);
+	}
+
+	/// <summary>
+	/// The anchor mode's press: guides still come off the ruler and still drag, a press on an element selects it —
+	/// with the same group handling as the normal mode — and drags where it rotates around, and anything else pans.
+	/// </summary>
+	private IPointerDrag BeginAnchorDrag(Point position, int clickCount)
+	{
+		var document = Document!;
+		var imageRect = GetImageRect(document);
+
+		var guide = GuideLayer.CreateFromRuler(position, document, imageRect, Viewport.Scale) ?? GuideLayer.HitTest(position, document, imageRect, Viewport.Scale);
+		if (guide is not null)
+			return new GuideDrag(this, guide);
+
+		if (HitTestElement(position) is { } hit)
+		{
+			var target = ResolveSelection(hit, clickCount >= 2);
+			Selection.SelectedElement = target;
+			return new AnchorDrag(this, target);
 		}
 
 		if (Selection.SelectedElement is not null)
@@ -802,7 +855,7 @@ public class PreviewCanvas : Control, IDisposable
 		if (activeDrag is null)
 		{
 			var showCrop = Selection.ShowCropBounds;
-			Selection.ShowCropBounds = e.KeyModifiers.HasFlag(KeyModifiers.Alt) && Selection.SelectedElement is ImageElement;
+			Selection.ShowCropBounds = !isAnchorMode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
 			if (Selection.ShowCropBounds != showCrop)
 				InvalidateVisual();
 
@@ -834,7 +887,7 @@ public class PreviewCanvas : Control, IDisposable
 			pointer.Capture(null);
 		}
 
-		var showCrop = modifiers.HasFlag(KeyModifiers.Alt) && Selection.SelectedElement is ImageElement;
+		var showCrop = !isAnchorMode && modifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
 		if (Selection.ShowCropBounds != showCrop)
 		{
 			Selection.ShowCropBounds = showCrop;
@@ -898,11 +951,22 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 		}
 
+		if (isAnchorMode)
+		{
+			//The anchor mode places the anchor of the element under the pointer; guides stay draggable in it.
+			if (GuideLayer.HitTest(position, document, imageRect, Viewport.Scale) is { } hoveredGuide)
+				Cursor = hoveredGuide.IsHorizontal ? CanvasCursors.HorizontalGuide : CanvasCursors.VerticalGuide;
+			else
+				Cursor = HitTestElement(position) is not null ? CanvasCursors.Anchor : Cursor.Default;
+
+			return;
+		}
+
 		if (Selection.SelectedElement is not null && Selection.HitTestRotateHandle(position, imageRect, Viewport.Scale))
 			Cursor = CanvasCursors.Rotate;
 		else if (Selection.SelectedElement is not null && Selection.HitTestHandle(position, imageRect, Viewport.Scale) is { } corner)
 			Cursor = CanvasCursors.ForCorner(corner);
-		else if (Selection.SelectedElement is ImageElement && modifiers.HasFlag(KeyModifiers.Alt) &&
+		else if (Selection.SelectedElement is ImageElement && modifiers.HasFlag(KeyModifiers.Control) &&
 			Selection.HitTestEdge(position, imageRect, Viewport.Scale) is { } edge)
 			Cursor = CanvasCursors.ForEdge(edge);
 		else if (GuideLayer.HitTest(position, document, imageRect, Viewport.Scale) is { } guide)
@@ -994,7 +1058,7 @@ public class PreviewCanvas : Control, IDisposable
 		if (MaskEditGroup is { } editing)
 			MaskLayer.Draw(context, editing, imageRect, Viewport.Scale);
 		else
-			Selection.Draw(context, imageRect, Viewport.Scale);
+			Selection.Draw(context, imageRect, Viewport.Scale, !isAnchorMode);
 		GuideLayer.Draw(context, ContentRect, imageRect, Viewport.Scale, document);
 		Rulers.Draw(context, bounds, imageRect, new Size(document.Width, document.Height), Viewport.Scale);
 		RulerRenderer.DrawBorders(context, bounds);

@@ -112,6 +112,8 @@ public static class ThemeDefinition
 	public static readonly ISolidColorBrush RulerLabel = new ImmutableSolidColorBrush(0xFFD4D4D4);
 	public static readonly ISolidColorBrush Selection = new ImmutableSolidColorBrush(0xFF4CC2FF);
 	public static readonly ISolidColorBrush SelectionLocked = new ImmutableSolidColorBrush(0xFFFF0000);
+	public static readonly ISolidColorBrush Anchor = new ImmutableSolidColorBrush(0xFFFFC107);
+	public static readonly ISolidColorBrush AnchorFill = new ImmutableSolidColorBrush(0x40FFC107);
 	public static readonly ISolidColorBrush HandleFill = new ImmutableSolidColorBrush(Colors.White);
 	public static readonly ISolidColorBrush Guide = new ImmutableSolidColorBrush(0xFF00A2ED);
 	public static readonly ISolidColorBrush AboutHeader = new ImmutableSolidColorBrush(0xFF4CC2FF);
@@ -123,6 +125,7 @@ public static class ThemeDefinition
 	public static readonly IPen GuidePen = new Pen(Guide, 1) { DashStyle = DashStyle.Dash };
 	/// <summary>Dashed like <see cref="GuidePen"/> to read as a preview rather than a real border.</summary>
 	public static readonly IPen CropBoundsPen = new Pen(Selection, 1) { DashStyle = DashStyle.Dash };
+	public static readonly IPen AnchorPen = new Pen(Anchor, 1.5);
 	public static readonly Typeface LabelTypeface = Typeface.Default;
 
 	public const double RulerThickness = 22;
@@ -135,6 +138,8 @@ public static class ThemeDefinition
 	public const double HandleSize = 8;
 	public const double HandleHitRadius = 6;
 	public const double RotateHandleOffset = 20;
+	public const double AnchorMarkerRadius = 5;
+	public const double AnchorMarkerGap = 2;
 	public const double RotationSnap = 15;
 	public const double GuideHitTolerance = 2;
 	/// <summary>Within this radius around the press point a held left button counts as a click, not a move drag, so an accidental nudge while selecting cannot shift the element.</summary>

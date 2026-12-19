@@ -232,6 +232,10 @@ namespace WhatSchedule.Documents
 			if (element.IsLocked)
 				data.IsLocked = true;
 
+			//The anchor is only written when one was placed, so files saved before anchors existed load and save unchanged.
+			if (element.Anchor is { } anchor)
+				data.Anchor = ToData(anchor);
+
 			return data;
 		}
 
@@ -330,6 +334,11 @@ namespace WhatSchedule.Documents
 
 			element.Rotation = data.Rotation;
 			element.Name = data.Name;
+
+			//Absence means the element rotates around its default, the state every element had before anchors existed.
+			if (data.Anchor is { } anchor)
+				element.Anchor = ToSKPoint(anchor);
+
 			//Absence means unlocked, the state every element had before locks existed.
 			element.IsLocked = data.IsLocked is true;
 

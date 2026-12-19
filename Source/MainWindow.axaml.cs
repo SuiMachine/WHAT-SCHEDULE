@@ -10,6 +10,7 @@ using System.Diagnostics;
 using WhatSchedule.Controls.Dialogs;
 using WhatSchedule.Documents;
 using WhatSchedule.Elements;
+using WhatSchedule.Shortcuts;
 using WhatSchedule.TwitchAPI;
 using WhatSchedule.ViewModels;
 
@@ -20,11 +21,17 @@ public partial class MainWindow : Window
 	private bool closeConfirmed;
 	private bool showingClosePrompt;
 
+	private readonly KeyBinds keyBinds;
+
 	public MainWindow()
 	{
 		InitializeComponent();
+		keyBinds = KeyBinds.Load();
 		Inspector.Bind(Canvas);
 		Hierarchy.Bind(Canvas);
+		//The canvas starts in the select tool, so its button is the lit one.
+		SetCanvasTool(anchorMode: false);
+		AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 	}
 
 	protected override void OnOpened(EventArgs e)
@@ -32,6 +39,8 @@ public partial class MainWindow : Window
 		base.OnOpened(e);
 		if (DataContext is MainWindowViewModel viewModel)
 			viewModel.StorageProvider = StorageProvider;
+
+		RefreshMenuGestures();
 
 		_ = ShowLegalNoticeOnFirstRunAsync();
 	}
@@ -88,6 +97,61 @@ public partial class MainWindow : Window
 
 	private void SetMaximized(bool maximized) => WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
 
+	/// <summary>Returns the canvas to the select tool, where elements are moved, scaled, rotated and cropped.</summary>
+	private void OnSelectModeClick(object? sender, RoutedEventArgs e) => SetCanvasTool(anchorMode: false);
+
+	/// <summary>Switches the canvas to the anchor tool, where a press selects an element and the drag places the point it rotates around.</summary>
+	private void OnAnchorModeClick(object? sender, RoutedEventArgs e) => SetCanvasTool(anchorMode: true);
+
+	/// <summary>Applies a canvas tool and lights the top bar button standing for it.</summary>
+	private void SetCanvasTool(bool anchorMode)
+	{
+		Canvas.IsAnchorMode = anchorMode;
+		AnchorModeButton.Classes.Set("active", anchorMode);
+		SelectModeButton.Classes.Set("active", !anchorMode);
+	}
+
+	/// <summary>Runs a rebound shortcut on the canvas tools; text fields keep the keys for typing instead.</summary>
+	private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+	{
+		if (e.Handled)
+			return;
+
+		//Q and W are ordinary letters while the user types a title or a number, so those fields win over the bind.
+		if (FocusManager?.GetFocusedElement() is TextBox or NumericUpDown)
+			return;
+
+		switch (keyBinds.FindAction(e.Key, e.KeyModifiers))
+		{
+			case KeyBind.KeyAction.Selection:
+				SetCanvasTool(anchorMode: false);
+				break;
+			case KeyBind.KeyAction.Anchor:
+				SetCanvasTool(anchorMode: true);
+				break;
+			case KeyBind.KeyAction.Undo:
+				Canvas.Undo();
+				break;
+			case KeyBind.KeyAction.Redo:
+				Canvas.Redo();
+				break;
+			default:
+				return;
+		}
+
+		e.Handled = true;
+	}
+
+	/// <summary>Labels the Edit menu's undo and redo with their current binds, since both are rebindable now.</summary>
+	private void RefreshMenuGestures()
+	{
+		if (DataContext is not MainWindowViewModel viewModel)
+			return;
+
+		viewModel.UndoGesture = keyBinds.Undo.ToGesture();
+		viewModel.RedoGesture = keyBinds.Redo.ToGesture();
+	}
+
 	/// <summary>Cancels the close and asks the user to confirm it; the window closes only once the user confirms.</summary>
 	protected override async void OnClosing(WindowClosingEventArgs e)
 	{
@@ -114,9 +178,15 @@ public partial class MainWindow : Window
 		}
 	}
 
+
 	private void OnExitClick(object? sender, EventArgs e) => Close();
 
 	private async void OnAboutClick(object? sender, EventArgs e) => await AboutDialog.ShowAsync(this);
+	private async void OnSettingsClick(object? sender, System.EventArgs e)
+	{
+		await SettingsWindow.ShowAsync(this, keyBinds);
+		RefreshMenuGestures();
+	}
 	private async void OnPrivacyInformationClick(object? sender, EventArgs e) => await PrivacyInformationDialog.ShowAsync(this);
 
 	private async void OnIssuesTrackerClick(object? sender, EventArgs e)
@@ -126,7 +196,7 @@ public partial class MainWindow : Window
 			FileName = "https://github.com/SuiMachine/WHAT-SCHEDULE/issues",
 			UseShellExecute = true
 		});
-	}	
+	}
 
 	//The picked week and its date culture land on the document, so the days' date variables follow the selection.
 	private async void OnSelectWeekClick(object? sender, EventArgs e)
@@ -194,7 +264,7 @@ public partial class MainWindow : Window
 			{
 				var dayToCheck = weekStart.AddDays(dayOffset);
 				var find = import.FirstOrDefault(x => DateOnly.FromDateTime(x.start_time.GetValueOrDefault()) == dayToCheck);
-				if(find == null)
+				if (find == null)
 					day.IsStreaming = false;
 				else
 				{

@@ -92,6 +92,8 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		AddNumber("X", () => element.Position.X, value => element.Position = new SKPoint(value, element.Position.Y));
 		AddNumber("Y", () => element.Position.Y, value => element.Position = new SKPoint(element.Position.X, value));
 		AddNumber("Rotation", () => element.Rotation, value => element.Rotation = value);
+		AddNumber("Anchor X", () => element.RotationAnchor.X, value => element.MoveAnchor(new SKPoint(value, element.RotationAnchor.Y)));
+		AddNumber("Anchor Y", () => element.RotationAnchor.Y, value => element.MoveAnchor(new SKPoint(element.RotationAnchor.X, value)));
 
 		AddSection("Layer");
 		AddLayerRow(element);

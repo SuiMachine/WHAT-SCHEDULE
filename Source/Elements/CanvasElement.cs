@@ -56,10 +56,36 @@ public abstract class CanvasElement
 	/// <summary>The element's unrotated frame in the parent's content space, i.e. where the element's own rotation is applied around.</summary>
 	public SKRect Bounds => SKRect.Create(Position, Size);
 
-	/// <summary>The point the element rotates around, in its own content space; groups pivot around their content origin.</summary>
-	protected virtual SKPoint Pivot => new(ContentBounds.MidX, ContentBounds.MidY);
+	/// <summary>Used for rotation. If null, we should be center.</summary>
+	public SKPoint? Anchor { get; set; }
 
-	/// <summary>The rotation pivot mapped into the parent's content space: the anchor that carries the element's transform, which reparenting converts so a rotated parent chain cannot shift the element.</summary>
+	/// <summary>The origin of the element's own frame, in the same space as <see cref="ContentBounds"/>: a leaf's box starts at its position, a group's content space is its own frame already.</summary>
+	protected virtual SKPoint FrameOrigin => Position;
+
+	/// <summary>The rotation anchor used while none is placed, in the element's own frame: the center of the box.</summary>
+	protected virtual SKPoint DefaultAnchor => new(Size.Width / 2, Size.Height / 2);
+
+	/// <summary>The point the element rotates around, in its own frame: the anchor placed on it, or the default while none is.</summary>
+	public SKPoint RotationAnchor => Anchor ?? DefaultAnchor;
+
+	/// <summary>The point the element rotates around, in its content space.</summary>
+	protected SKPoint Pivot => FrameOrigin + RotationAnchor;
+
+	/// <summary>
+	/// Moves the element's rotation anchor to <paramref name="anchor"/> — or back to the default when null — without
+	/// moving the element itself: the position absorbs the shift the new pivot would otherwise introduce, so only
+	/// what a rotation goes around changes and the element stays exactly where it is drawn.
+	/// </summary>
+	public virtual void MoveAnchor(SKPoint? anchor)
+	{
+		var pivotShift = RotationAnchor - (anchor ?? DefaultAnchor);
+		Anchor = anchor;
+		//A rotation around another pivot translates what is drawn by (I - R) times the pivot's shift, so the box
+		//is moved by that same amount to cancel it. An unrotated element has nothing to cancel.
+		Position += pivotShift - RotateVector(pivotShift, Rotation);
+	}
+
+	/// <summary>The rotation pivot mapped into the parent's content space: the pivot that carries the element's transform, which reparenting converts so a rotated parent chain cannot shift the element.</summary>
 	internal SKPoint PivotInParent => ToParentSpace(Pivot);
 
 	/// <summary>The product of the ancestor chain's scale factors starting at <paramref name="parent"/>, per axis.</summary>
@@ -78,6 +104,17 @@ public abstract class CanvasElement
 	/// new parent chain's scales this way, so the element keeps its rendered size when it changes containers.
 	/// </summary>
 	internal virtual void BakeScale(SKPoint factor) { }
+
+	/// <summary>
+	/// Scales the anchor with the element's own extent, so it stays the same distance from the box's content
+	/// when the element changes containers. Groups leave theirs alone: baking their scale doesn't move the
+	/// content an anchor is pinned to.
+	/// </summary>
+	protected void BakeAnchor(SKPoint factor)
+	{
+		if (Anchor is { } anchor)
+			Anchor = new SKPoint(anchor.X * factor.X, anchor.Y * factor.Y);
+	}
 
 	/// <summary>Maps <paramref name="point"/> from the element's content space into the parent's content space, applying only the element's own rotation (and scale for groups).</summary>
 	public virtual SKPoint ToParentSpace(SKPoint point) => Rotate(point, Pivot, Rotation);
@@ -99,6 +136,16 @@ public abstract class CanvasElement
 
 	/// <summary>Transforms <paramref name="point"/> from the element's unrotated local space into document space.</summary>
 	public SKPoint ToDocument(SKPoint point) => ParentToDocument(ToParentSpace(point));
+
+	/// <summary>Maps <paramref name="point"/> from document space into the element's own frame, the space <see cref="Anchor"/> is measured in.</summary>
+	public SKPoint ToAnchorSpace(SKPoint point) => ToLocal(point) - FrameOrigin;
+
+	/// <summary>The element's box in its own frame, i.e. <see cref="ContentBounds"/> relative to its own origin; the region an anchor is naturally placed in.</summary>
+	public SKRect AnchorBounds => SKRect.Create(
+		ContentBounds.Left - FrameOrigin.X,
+		ContentBounds.Top - FrameOrigin.Y,
+		ContentBounds.Width,
+		ContentBounds.Height);
 
 	/// <summary>The corners of the element's visual bounds in document space, i.e. its content box through its own and every ancestor's transform.</summary>
 	public SKPoint[] DocumentCorners()
@@ -260,20 +307,17 @@ public abstract class CanvasElement
 		/// <summary>The user-given hierarchy name, or null when the element shows its kind.</summary>
 		public string? Name { get; set; }
 
-		/// <summary>The element's schedule tag in its serialized form, e.g. "Monday:Streaming"; null when it has none. Stays a list so files saved by older versions load unchanged.</summary>
 		public List<string>? Tags { get; set; }
 
-		/// <summary>Whether the element is locked against direct canvas manipulation; null (absent) when it is not, so files saved by older versions load unchanged.</summary>
 		public bool? IsLocked { get; set; }
 
-		/// <summary>Whether the element is kept out of the document; null (absent) when it shows, so files saved by older versions load unchanged.</summary>
 		public bool? IsHidden { get; set; }
 
-		/// <summary>The element's local position in its parent's content space.</summary>
 		public PointData Position { get; set; } = new();
 
-		/// <summary>The element's local rotation in degrees, clockwise.</summary>
 		public float Rotation { get; set; }
+
+		public PointData? Anchor { get; set; }
 	}
 
 	/// <summary>JSON shape of a document-pixel coordinate pair.</summary>

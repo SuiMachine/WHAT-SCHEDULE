@@ -27,7 +27,7 @@ internal sealed class SelectionLayer
 	/// <summary>Raised after the selected element changed.</summary>
 	public event Action? SelectionChanged;
 
-	/// <summary>Whether the crop bounds of the selected image are drawn, i.e. Alt is held or a crop drag is in progress.</summary>
+	/// <summary>Whether the crop bounds of the selected image are drawn, i.e. Control is held or a crop drag is in progress.</summary>
 	public bool ShowCropBounds { get; set; }
 
 	public CanvasElement? SelectedElement
@@ -173,7 +173,7 @@ internal sealed class SelectionLayer
 		return element.ToDocument(new SKPoint(bounds.MidX, bounds.Top)) + outward;
 	}
 
-	public void Draw(DrawingContext context, Rect imageRect, double scale)
+	public void Draw(DrawingContext context, Rect imageRect, double scale, bool showHandles)
 	{
 		if (SelectedElement is not { } element)
 			return;
@@ -192,7 +192,7 @@ internal sealed class SelectionLayer
 		}
 		context.DrawGeometry(null, SelectedElement.IsLocked ? ThemeDefinition.SelectionPenLocked : ThemeDefinition.SelectionPen, box);
 
-		//While Alt is held (or a crop drag runs), the dashed box shows the whole bitmap the crop hides.
+		//While Control is held (or a crop drag runs), the dashed box shows the whole bitmap the crop hides.
 		if (ShowCropBounds && element is ImageElement image)
 		{
 			var extent = image.BitmapExtent;
@@ -222,8 +222,17 @@ internal sealed class SelectionLayer
 			context.DrawGeometry(null, ThemeDefinition.CropBoundsPen, maskBounds);
 		}
 
+		//The anchor marker is drawn in every mode, since it shows what the element rotates around; the anchor mode drags it.
+		var anchor = ToScreen(element.DocumentPivot, imageRect, scale);
+		var radius = ThemeDefinition.AnchorMarkerRadius;
+		var arm = radius + ThemeDefinition.AnchorMarkerGap;
+		context.DrawEllipse(ThemeDefinition.AnchorFill, null, anchor, radius, radius);
+		context.DrawLine(ThemeDefinition.AnchorPen, new Point(anchor.X - arm, anchor.Y), new Point(anchor.X + arm, anchor.Y));
+		context.DrawLine(ThemeDefinition.AnchorPen, new Point(anchor.X, anchor.Y - arm), new Point(anchor.X, anchor.Y + arm));
+		context.DrawEllipse(null, ThemeDefinition.AnchorPen, anchor, radius, radius);
+
 		//A locked element shows its box, but none of its handles: nothing can be dragged from them, so none is offered.
-		if (element.IsLocked)
+		if (element.IsLocked || !showHandles)
 			return;
 
 		var half = ThemeDefinition.HandleSize / 2;

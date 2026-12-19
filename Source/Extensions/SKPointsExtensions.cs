@@ -69,7 +69,7 @@ namespace WhatSchedule.Extensions
 
 		public static SKPoint SnapPointUsingBoundsToGuides(this SKPoint point, PreviewCanvas canvas, Elements.CanvasElement element)
 		{
-			if(element == null)
+			if (element == null)
 				return point;
 
 			//10px by scaled
@@ -101,9 +101,9 @@ namespace WhatSchedule.Extensions
 				float distTop = MathF.Abs(bounds.Top - target);
 				float distBottom = MathF.Abs(bounds.Bottom - target);
 
-				if(distTop < distBottom)
+				if (distTop < distBottom)
 				{
-					if(distTop < snapTolerance && distTop < closestDistanceY)
+					if (distTop < snapTolerance && distTop < closestDistanceY)
 					{
 						closestDistanceY = distTop;
 						correctedPoint.Y = target - (bounds.Top - element.DocumentPivot.Y);
@@ -124,9 +124,9 @@ namespace WhatSchedule.Extensions
 				float distLeft = MathF.Abs(bounds.Left - target);
 				float distRight = MathF.Abs(bounds.Right - target);
 
-				if(distLeft < distRight)
+				if (distLeft < distRight)
 				{
-					if(distLeft < snapTolerance && distLeft < closestDistanceX)
+					if (distLeft < snapTolerance && distLeft < closestDistanceX)
 					{
 						closestDistanceX = distLeft;
 						correctedPoint.X = target - (bounds.Left - element.DocumentPivot.X);
@@ -145,7 +145,7 @@ namespace WhatSchedule.Extensions
 			if (closestDistanceX < snapTolerance)
 				correctedPoint.X += pivotOffset.X;
 
-			if(closestDistanceY < snapTolerance)
+			if (closestDistanceY < snapTolerance)
 				correctedPoint.Y += pivotOffset.Y;
 
 			return correctedPoint;

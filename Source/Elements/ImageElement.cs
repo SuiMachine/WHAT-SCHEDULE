@@ -220,7 +220,7 @@ namespace WhatSchedule.Elements
 		{
 			var bounds = Bounds;
 			var count = canvas.Save();
-			canvas.RotateDegrees(Rotation, bounds.MidX, bounds.MidY);
+			canvas.RotateDegrees(Rotation, Pivot.X, Pivot.Y);
 			canvas.Translate(bounds.MidX, bounds.MidY);
 			canvas.Scale(FlipX ? -1 : 1, FlipY ? -1 : 1);
 			canvas.Translate(-bounds.MidX, -bounds.MidY);
@@ -331,6 +331,7 @@ namespace WhatSchedule.Elements
 				Name = Name,
 			};
 			replacement.Tag = Tag;
+			replacement.Anchor = Anchor;
 			replacement.Crop = FitBoxCrop(bitmap);
 			return replacement;
 		}
@@ -364,9 +365,10 @@ namespace WhatSchedule.Elements
 			CornerRadius *= factor.X;
 			ShadowBlur *= factor.X;
 			ShadowOffset = new SKPoint(ShadowOffset.X * factor.X, ShadowOffset.Y * factor.Y);
+			BakeAnchor(factor);
 		}
 
-		public override ElementState CaptureState() => new ImageElementState(Position, Rotation, Width, Height, Crop, Opacity, CornerRadius, FlipX, FlipY, ShadowColor, ShadowBlur, ShadowOffset, TintColor, TintMode, BlendMode);
+		public override ElementState CaptureState() => new ImageElementState(Position, Rotation, Width, Height, Crop, Opacity, CornerRadius, FlipX, FlipY, ShadowColor, ShadowBlur, ShadowOffset, TintColor, TintMode, BlendMode, Anchor);
 
 		public override void RestoreState(ElementState state)
 		{
@@ -375,6 +377,7 @@ namespace WhatSchedule.Elements
 
 			Position = snapshot.Position;
 			Rotation = snapshot.Rotation;
+			Anchor = snapshot.Anchor;
 			Width = snapshot.Width;
 			Height = snapshot.Height;
 			Crop = snapshot.Crop;
@@ -479,7 +482,7 @@ namespace WhatSchedule.Elements
 
 		private sealed record ImageScaleState(float Width, float Height) : ScaleState;
 
-		public sealed record ImageElementState(SKPoint Position, float Rotation, float Width, float Height, SKRect Crop, float Opacity, float CornerRadius, bool FlipX, bool FlipY, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKColor TintColor, SKBlendMode TintMode, SKBlendMode BlendMode) : ElementState;
+		public sealed record ImageElementState(SKPoint Position, float Rotation, float Width, float Height, SKRect Crop, float Opacity, float CornerRadius, bool FlipX, bool FlipY, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKColor TintColor, SKBlendMode TintMode, SKBlendMode BlendMode, SKPoint? Anchor) : ElementState;
 
 		public sealed class ImageElementData : ElementData
 		{

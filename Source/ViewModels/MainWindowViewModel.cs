@@ -239,7 +239,7 @@ public partial class MainWindowViewModel : ObservableObject
 		//because I wrote the rules that no assets can be read directly by AI
 		//- Sui
 		var document = new Document();
-		document.SetBackgroundAsset(LoadExampleInternalAsset("background.png"), "background.png");
+		document.SetBackgroundAsset(LoadExampleInternalAsset("background.png"), "Background");
 		document.Week.DateCulture = ScheduleDateCulture.EnUs;
 
 		//Might not work on Linux? We'll see.
@@ -261,7 +261,7 @@ public partial class MainWindowViewModel : ObservableObject
 
 		document.Variables.Add("Offline_Text", "Offline");
 
-		var backgroundOutlineId = document.AddAsset(LoadExampleInternalAsset("background_outline.png"), "background_outline.png");
+		var backgroundOutlineId = document.AddAsset(LoadExampleInternalAsset("background_outline.png"), "Background Outline");
 		document.Add(new ImageElement(document, backgroundOutlineId, new SKPoint() { X = 0, Y = 0 })
 		{
 			Name = "Background outline",
@@ -282,7 +282,7 @@ public partial class MainWindowViewModel : ObservableObject
 			Name = "Art section",
 			IsLocked = true
 		};
-		var artOutlineId = document.AddAsset(LoadExampleInternalAsset("art_outline.png"), "art_outline.png");
+		var artOutlineId = document.AddAsset(LoadExampleInternalAsset("art_outline.png"), "Art Outline");
 		artSection.InsertChild(new ImageElement(document, artOutlineId, new SKPoint() { X = -278, Y = -423 }) { IsLocked = true }, 0);
 		artSection.Position = new SKPoint(350, 501);
 
@@ -309,7 +309,7 @@ public partial class MainWindowViewModel : ObservableObject
 				new SKPoint(-297, 431)
 			}
 		};
-		var userArtId = document.AddAsset(LoadExampleInternalAsset("art_temporary.png"), "art_temporary.png");
+		var userArtId = document.AddAsset(LoadExampleInternalAsset("art_temporary.png"), "Art Temporary");
 		userArtCrop.InsertChild(new ImageElement(document, userArtId, new SKPoint() { X = -288, Y = -445 }) { Name = "User art" }, 0);
 		userArtCrop.Position = new SKPoint(36, 36);
 		artSection.InsertChild(userArtCrop, 0);
@@ -324,10 +324,10 @@ public partial class MainWindowViewModel : ObservableObject
 		int counter = 0;
 
 		//Each example image is stored once and every day group references the same asset.
-		var dayOfWeekBackgroundId = document.AddAsset(LoadExampleInternalAsset("element_bg.png"), "element_bg.png");
-		var dayOfWeekBackgroundOutlineId = document.AddAsset(LoadExampleInternalAsset("outline.png"), "outline.png");
-		var dayOfWeekDetailLeftId = document.AddAsset(LoadExampleInternalAsset("active_day_left.png"), "active_day_left.png");
-		var dayOfWeekDetailRightId = document.AddAsset(LoadExampleInternalAsset("active_day_right.png"), "active_day_right.png");
+		var dayOfWeekBackgroundId = document.AddAsset(LoadExampleInternalAsset("element_bg.png"), "Element Background");
+		var dayOfWeekBackgroundOutlineId = document.AddAsset(LoadExampleInternalAsset("outline.png"), "Outline");
+		var dayOfWeekDetailLeftId = document.AddAsset(LoadExampleInternalAsset("active_day_left.png"), "Active Day - detail Left");
+		var dayOfWeekDetailRightId = document.AddAsset(LoadExampleInternalAsset("active_day_right.png"), "Active Day - detail Right");
 
 		foreach (ScheduleDay dayOfTheWeek in Enum.GetValues<ScheduleDay>())
 		{

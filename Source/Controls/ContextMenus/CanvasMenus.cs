@@ -186,7 +186,7 @@ internal sealed class CanvasMenus
 			return;
 
 		var element = new LabelElement { Text = text.Trim(), Position = position };
-		document.AddTracked(element);
+		document.Add(element, true);
 		canvas.Selection.SelectedElement = element;
 		canvas.Focus();
 		canvas.InvalidateVisual();
@@ -216,14 +216,10 @@ internal sealed class CanvasMenus
 		if (bitmap is null)
 			return;
 
-		document.AddTracked(new ImageElement(bitmap, position));
+		var assetId = document.AddAsset(bitmap, files[0].Name);
+		document.Add(new ImageElement(document, assetId, position), true);
 	}
 
-	/// <summary>
-	/// Replaces <paramref name="element"/>'s bitmap with one picked from a file, keeping the element's box: a bitmap whose
-	/// aspect ratio matches swaps in uncropped, a taller one is center-cropped off its top and bottom and a wider one off
-	/// its left and right sides (with the user warned first, since pixels are lost) so the bitmap fills the box.
-	/// </summary>
 	public async Task ReplaceImageAsync(ImageElement element)
 	{
 		var document = canvas.Document;
@@ -233,40 +229,25 @@ internal sealed class CanvasMenus
 		if (TopLevel.GetTopLevel(canvas) is not Window window)
 			return;
 
-		var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-		{
-			Title = "Replace image",
-			AllowMultiple = false,
-			FileTypeFilter = [FilePickerFileTypes.ImageAll],
-		});
-		if (files.Count != 1)
+		var assetId = await AssetsEditorDialog.PickAssetAsync(window, document);
+		if (assetId is null || assetId == element.AssetId)
 			return;
 
-		await using var stream = await files[0].OpenReadAsync();
-		var bitmap = SKBitmap.Decode(stream);
-		if (bitmap is null)
-		{
-			await ConfirmationDialog.ShowMessage(window, "Replace Image", "The file could not be loaded as an image.");
-			return;
-		}
-
-		var fit = element.MeasureBitmapFit(bitmap);
+		var fit = element.MeasureBitmapFit(document.Assets[assetId].Bitmap);
 		if (fit != BitmapFit.Same)
 		{
 			var relation = fit == BitmapFit.Taller ? "taller than" : "wider than";
 			var cropped = fit == BitmapFit.Taller ? "from the top and bottom" : "from the left and right sides";
 			if (!await ConfirmationDialog.ShowDialog(window, "Replace Image",
 				$"The new image is {relation} the image it replaces, so it will be cropped {cropped} to fit the replaced image's box. Replace it anyway?", "Replace"))
-			{
-				bitmap.Dispose();
 				return;
-			}
 		}
 
-		var replacement = element.CreateReplacement(bitmap);
-		document.ReplaceElementTracked(element, replacement);
-		canvas.Selection.SelectedElement = replacement;
+		var before = element.CaptureState();
+		element.RetargetAsset(assetId);
+		document.RecordStateChange(element, before, "Replace Image");
+		//RecordStateChange only files the undo entry; the redraw happens through Changed, which marks the surface dirty.
+		document.RaiseChanged();
 		canvas.Focus();
-		canvas.InvalidateVisual();
 	}
 }

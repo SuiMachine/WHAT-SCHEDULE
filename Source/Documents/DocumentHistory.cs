@@ -8,7 +8,6 @@ namespace WhatSchedule.Documents
 	/// <summary>A single reversible change to a document, played back by <see cref="DocumentHistory"/>.</summary>
 	internal interface IHistoryAction
 	{
-		/// <summary>What the change did, shown by the undo and redo commands.</summary>
 		string Description { get; }
 
 		void Undo(Document document);
@@ -29,10 +28,7 @@ namespace WhatSchedule.Documents
 
 		public bool CanRedo => redoStack.Count > 0;
 
-		/// <summary>What the next undo will revert, or null when there is nothing to undo.</summary>
 		public string? UndoDescription => undoStack.Count > 0 ? undoStack.Peek().Description : null;
-
-		/// <summary>What the next redo will re-apply, or null when there is nothing to redo.</summary>
 		public string? RedoDescription => redoStack.Count > 0 ? redoStack.Peek().Description : null;
 
 		/// <summary>Records a new change and discards every change undone before it.</summary>
@@ -98,22 +94,34 @@ namespace WhatSchedule.Documents
 		}
 	}
 
-	/// <summary>An element swapped for a different one in place, keeping its container and layering slot.</summary>
-	internal sealed class ElementReplacementAction(GroupElement? parent, CanvasElement before, CanvasElement after, int index, string description) : IHistoryAction
+	internal sealed class AssetRenamedAction(DocumentAsset asset, string before, string after) : IHistoryAction
 	{
-		public string Description => description;
+		public string Description => "Rename asset " + before;
 
 		public void Undo(Document document)
 		{
-			document.RemoveAt(parent, index);
-			document.Insert(parent, before, index);
+			asset.Name = before;
+			document.RaiseChanged();
 		}
 
 		public void Redo(Document document)
 		{
-			document.RemoveAt(parent, index);
-			document.Insert(parent, after, index);
+			asset.Name = after;
+			document.RaiseChanged();
 		}
+	}
+
+	internal sealed class AssetRemovedAction(DocumentAsset asset) : IHistoryAction
+	{
+		public string Description => "Remove asset " + asset.Name;
+
+		public void Undo(Document document)
+		{
+			document.RestoreAsset(asset.Id, asset.Name, asset.Bitmap);
+			document.RaiseChanged();
+		}
+
+		public void Redo(Document document) => document.RemoveAsset(asset.Id);
 	}
 
 	/// <summary>An element moved within the layering order of its container.</summary>

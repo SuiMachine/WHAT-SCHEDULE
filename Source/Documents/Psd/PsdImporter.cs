@@ -36,10 +36,11 @@ public static class PsdImporter
 
 	/// <summary>
 	/// Reads <paramref name="stream"/> into the elements the import adds, placed at their Photoshop canvas positions and bottom layer first,
-	/// and the background the document takes, sized after the Photoshop canvas. Throws <see cref="InvalidDataException"/> when the file is
+	/// and the background the document takes, sized after the Photoshop canvas. Every pixel layer's bitmap is registered as an asset
+	/// of <paramref name="document"/> and the elements reference it. Throws <see cref="InvalidDataException"/> when the file is
 	/// not a Photoshop document the parser supports.
 	/// </summary>
-	public static PsdImportResult Import(Stream stream)
+	public static PsdImportResult Import(Stream stream, Document document)
 	{
 		byte[] file;
 		using (var memory = new MemoryStream())
@@ -48,11 +49,11 @@ public static class PsdImporter
 			file = memory.ToArray();
 		}
 
-		return Import(PsdParser.Parse(file));
+		return Import(PsdParser.Parse(file), document);
 	}
 
 	/// <summary>Places the parsed layers into the element tree, in the file's bottom-first order, and builds the document background.</summary>
-	public static PsdImportResult Import(PsdDocument psd)
+	public static PsdImportResult Import(PsdDocument psd, Document document)
 	{
 		var backgroundLayer = FindBackgroundLayer(psd);
 		var root = new List<CanvasElement>();
@@ -88,7 +89,7 @@ public static class PsdImporter
 				default:
 					//The background layer becomes the document background instead of an element; a layer hidden in
 					//the file arrives hidden, holding its pixels and place until the hierarchy view shows it again.
-					if (!ReferenceEquals(layer, backgroundLayer) && CreateElement(layer) is { } element)
+					if (!ReferenceEquals(layer, backgroundLayer) && CreateElement(layer, document) is { } element)
 					{
 						if (layer.Hidden)
 							element.IsHidden = true;
@@ -182,12 +183,12 @@ public static class PsdImporter
 	};
 
 	/// <summary>Builds the element for a layer: a text layer becomes a label, a pixel layer an image element; returns null for layers without anything to show.</summary>
-	private static CanvasElement? CreateElement(PsdLayer layer)
+	private static CanvasElement? CreateElement(PsdLayer layer, Document document)
 	{
 		//Vertical text has no label counterpart, so it stays a rasterized image.
 		if (layer.Text is { } text && !text.Vertical)
 			return CreateLabel(layer, text);
-		return CreateImage(layer);
+		return CreateImage(layer, document);
 	}
 
 	/// <summary>PostScript font name suffixes mapped onto the style cuts the inspector offers; a name without a known suffix keeps its whole name and the normal cut.</summary>
@@ -315,8 +316,8 @@ public static class PsdImporter
 		return new SKPoint(-left, font.Metrics.Ascent - top);
 	}
 
-	/// <summary>Builds the image element for a pixel layer, with its bounds, opacity, blend mode and name; returns null for empty layers.</summary>
-	private static ImageElement? CreateImage(PsdLayer layer)
+	/// <summary>Builds the image element for a pixel layer, with its bounds, opacity, blend mode and name; returns null for empty layers. The layer's bitmap is registered as an asset of <paramref name="document"/>.</summary>
+	private static ImageElement? CreateImage(PsdLayer layer, Document document)
 	{
 		var width = layer.Rect.Width;
 		var height = layer.Rect.Height;
@@ -344,7 +345,8 @@ public static class PsdImporter
 			}
 		}
 
-		var element = new ImageElement(bitmap, new SKPoint(layer.Rect.Left, layer.Rect.Top))
+		var assetId = document.AddAsset(bitmap, layer.Name.Length > 0 ? layer.Name : "Image");
+		var element = new ImageElement(document, assetId, new SKPoint(layer.Rect.Left, layer.Rect.Top))
 		{
 			Opacity = layer.Opacity / 255f,
 			BlendMode = BlendKeys.GetValueOrDefault(layer.BlendKey, SKBlendMode.SrcOver),

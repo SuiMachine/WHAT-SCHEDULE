@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using SkiaSharp;
+using WhatSchedule.Documents;
 
 namespace WhatSchedule.Elements
 {
@@ -18,16 +19,10 @@ namespace WhatSchedule.Elements
 		Bottom,
 	}
 
-	/// <summary>How a bitmap's aspect ratio relates to an image element's box, i.e. which axis is center-cropped when the bitmap is swapped in to fill the box.</summary>
 	internal enum BitmapFit
 	{
-		/// <summary>The bitmap's aspect ratio matches the box; it swaps in uncropped.</summary>
 		Same,
-
-		/// <summary>The bitmap is relatively taller than the box; its top and bottom are cropped away.</summary>
 		Taller,
-
-		/// <summary>The bitmap is relatively wider than the box; its left and right sides are cropped away.</summary>
 		Wider,
 	}
 
@@ -59,7 +54,13 @@ namespace WhatSchedule.Elements
 			SKBlendMode.Color.ToString(), SKBlendMode.Luminosity.ToString(), SKBlendMode.Plus.ToString(),
 		};
 
-		public SKBitmap Bitmap { get; }
+		/// <summary>The id of the asset this element draws, resolved through the document's asset store; several elements can share one asset.</summary>
+		public string AssetId { get; set; }
+
+		/// <summary>The asset's pixels, resolved through the document's asset store.</summary>
+		public SKBitmap Bitmap => Document is { } document && document.Assets.TryGetValue(AssetId, out var asset)
+			? asset.Bitmap
+			: throw new InvalidOperationException($"The image element references asset '{AssetId}', which its document does not contain.");
 
 		/// <summary>The element's kind as shown to the user, e.g. in the undo history.</summary>
 		public override string Kind => ImageElementData.KindName;
@@ -77,22 +78,17 @@ namespace WhatSchedule.Elements
 			set => crop = ClampCrop(value);
 		}
 
-		/// <summary>How opaque the image is drawn, 0 (invisible) to 1 (fully opaque).</summary>
 		public float Opacity { get; set; } = 1f;
 
 		/// <summary>The radius the image's corners are rounded with, in document pixels.</summary>
 		public float CornerRadius { get; set; }
 
-		/// <summary>Whether the image is mirrored horizontally.</summary>
 		public bool FlipX { get; set; }
 
-		/// <summary>Whether the image is mirrored vertically.</summary>
 		public bool FlipY { get; set; }
 
-		/// <summary>The color of the drop shadow; alpha 0 disables the shadow.</summary>
 		public SKColor ShadowColor { get; set; }
 
-		/// <summary>How blurred the drop shadow is, in sigma pixels.</summary>
 		public float ShadowBlur { get; set; } = 6f;
 
 		/// <summary>How far the drop shadow is displaced, in document pixels.</summary>
@@ -107,10 +103,13 @@ namespace WhatSchedule.Elements
 		/// <summary>How the image is composited onto the content below it on the canvas.</summary>
 		public SKBlendMode BlendMode { get; set; } = SKBlendMode.SrcOver;
 
-		public ImageElement(SKBitmap bitmap, SKPoint position)
+		/// <summary>Creates an image element drawing the asset <paramref name="assetId"/> names in <paramref name="document"/>, sized to the asset's bitmap.</summary>
+		public ImageElement(Document document, string assetId, SKPoint position)
 		{
-			Bitmap = bitmap ?? throw new ArgumentNullException(nameof(bitmap));
+			Document = document;
+			AssetId = assetId;
 			Position = position;
+			var bitmap = Bitmap;
 			Width = bitmap.Width;
 			Height = bitmap.Height;
 			Crop = new SKRect(0, 0, bitmap.Width, bitmap.Height);
@@ -310,36 +309,20 @@ namespace WhatSchedule.Elements
 			return SKRect.Create((bitmap.Width - width) / 2f, 0, width, bitmap.Height);
 		}
 
-		/// <summary>Creates a replacement element drawing <paramref name="bitmap"/> in this element's exact place: the box, rotation and styling carry over unchanged, and the bitmap fills the box, center-cropping its surplus axis when its aspect ratio does not match the box.</summary>
-		internal ImageElement CreateReplacement(SKBitmap bitmap)
+		/// <summary>Points the element at a different asset, keeping its box, rotation and styling: the new bitmap fills the box, center-cropping its surplus axis when its aspect ratio does not match the box. Record the change through <see cref="Document.RecordStateChange"/> so it undoes.</summary>
+		internal void RetargetAsset(string assetId)
 		{
-			var replacement = new ImageElement(bitmap, Position)
-			{
-				Rotation = Rotation,
-				Width = Width,
-				Height = Height,
-				Opacity = Opacity,
-				CornerRadius = CornerRadius,
-				FlipX = FlipX,
-				FlipY = FlipY,
-				ShadowColor = ShadowColor,
-				ShadowBlur = ShadowBlur,
-				ShadowOffset = ShadowOffset,
-				TintColor = TintColor,
-				TintMode = TintMode,
-				BlendMode = BlendMode,
-				Name = Name,
-			};
-			replacement.Tag = Tag;
-			replacement.Anchor = Anchor;
-			replacement.Crop = FitBoxCrop(bitmap);
-			return replacement;
+			AssetId = assetId;
+			Crop = FitBoxCrop(Bitmap);
 		}
 
-		/// <summary>Creates a copy of the image element sharing the bitmap (which is never modified) and restoring the rest of its state.</summary>
+		/// <summary>Creates a copy of the image element referencing the same asset and restoring the rest of its state.</summary>
 		public override CanvasElement Clone()
 		{
-			var clone = new ImageElement(Bitmap, SKPoint.Empty);
+			if (Document is not { } document)
+				throw new InvalidOperationException("An image element outside a document cannot be cloned.");
+
+			var clone = new ImageElement(document, AssetId, SKPoint.Empty);
 			clone.RestoreState(CaptureState());
 			clone.Tag = Tag;
 			clone.IsLocked = IsLocked;
@@ -368,7 +351,7 @@ namespace WhatSchedule.Elements
 			BakeAnchor(factor);
 		}
 
-		public override ElementState CaptureState() => new ImageElementState(Position, Rotation, Width, Height, Crop, Opacity, CornerRadius, FlipX, FlipY, ShadowColor, ShadowBlur, ShadowOffset, TintColor, TintMode, BlendMode, Anchor);
+		public override ElementState CaptureState() => new ImageElementState(Position, Rotation, Width, Height, Crop, Opacity, CornerRadius, FlipX, FlipY, ShadowColor, ShadowBlur, ShadowOffset, TintColor, TintMode, BlendMode, Anchor, AssetId);
 
 		public override void RestoreState(ElementState state)
 		{
@@ -378,6 +361,8 @@ namespace WhatSchedule.Elements
 			Position = snapshot.Position;
 			Rotation = snapshot.Rotation;
 			Anchor = snapshot.Anchor;
+			//The asset goes back before the crop, which is clamped against the asset's bitmap.
+			AssetId = snapshot.AssetId;
 			Width = snapshot.Width;
 			Height = snapshot.Height;
 			Crop = snapshot.Crop;
@@ -482,7 +467,7 @@ namespace WhatSchedule.Elements
 
 		private sealed record ImageScaleState(float Width, float Height) : ScaleState;
 
-		public sealed record ImageElementState(SKPoint Position, float Rotation, float Width, float Height, SKRect Crop, float Opacity, float CornerRadius, bool FlipX, bool FlipY, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKColor TintColor, SKBlendMode TintMode, SKBlendMode BlendMode, SKPoint? Anchor) : ElementState;
+		public sealed record ImageElementState(SKPoint Position, float Rotation, float Width, float Height, SKRect Crop, float Opacity, float CornerRadius, bool FlipX, bool FlipY, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKColor TintColor, SKBlendMode TintMode, SKBlendMode BlendMode, SKPoint? Anchor, string AssetId) : ElementState;
 
 		public sealed class ImageElementData : ElementData
 		{
@@ -490,30 +475,25 @@ namespace WhatSchedule.Elements
 
 			public override string Kind => KindName;
 
+			/// <summary>The id of the asset the element draws, in the document's assets node; null in files saved before assets existed.</summary>
+			public string? Asset { get; set; }
+
+			/// <summary>The element's image as base64 PNG; read only to migrate files saved before assets existed, never written again.</summary>
 			public string? Png { get; set; }
 
 			public float? Width { get; set; }
 
 			public float? Height { get; set; }
 
-			/// <summary>Pixels trimmed from the bitmap's left edge; 0 keeps the edge.</summary>
 			public float CropLeft { get; set; }
-
-			/// <summary>Pixels trimmed from the bitmap's top edge; 0 keeps the edge.</summary>
 			public float CropTop { get; set; }
-
-			/// <summary>Pixels trimmed from the bitmap's right edge; 0 keeps the edge.</summary>
 			public float CropRight { get; set; }
-
-			/// <summary>Pixels trimmed from the bitmap's bottom edge; 0 keeps the edge.</summary>
 			public float CropBottom { get; set; }
 
 			public float? Opacity { get; set; }
 
 			public float? CornerRadius { get; set; }
-
 			public bool? FlipX { get; set; }
-
 			public bool? FlipY { get; set; }
 
 			public string? ShadowColor { get; set; }
@@ -523,10 +503,7 @@ namespace WhatSchedule.Elements
 			public CanvasElement.PointData? ShadowOffset { get; set; }
 
 			public string? TintColor { get; set; }
-
 			public string? TintMode { get; set; }
-
-			/// <summary>How the image is composited onto the canvas; null in documents saved before image blend modes existed.</summary>
 			public string? BlendMode { get; set; }
 		}
 	}

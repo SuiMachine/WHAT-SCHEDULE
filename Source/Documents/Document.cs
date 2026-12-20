@@ -7,44 +7,40 @@ using WhatSchedule.Elements;
 namespace WhatSchedule.Documents;
 
 /// <summary>
-/// The image being designed: a background image plus the elements layered on top of it.
-/// Coordinates are document pixels; (0,0) is the top-left corner of the background.
-/// The top-level elements form a forest: groups hold their own children and draw them
-/// inside their transform.
+/// Contains information about main document on top of which we render.
+/// If a function ends with Tracked, it means the changes are written in history for undo, although there might be a method or two that have it as argument
 /// </summary>
 public sealed class Document
 {
 	private readonly List<CanvasElement> rootElements = new();
 	private readonly List<Guide> guides = new();
+	private readonly Dictionary<string, DocumentAsset> assets = new();
 
 	/// <summary>Raised whenever the document content changes and needs re-rendering.</summary>
 	public event Action? Changed;
 
-	/// <summary>Undo/redo history of the changes made to this document.</summary>
 	public DocumentHistory History { get; } = new();
 
-	/// <summary>The week this schedule covers: the stream title, whether and when the streamer streams on each of its seven days.</summary>
 	public ScheduleWeek Week { get; set; } = new();
 
-	/// <summary>The document's custom variables, referenced by name from schedule labels; the day data (e.g. "Monday_Title", "Monday_Time") is reserved for the week.</summary>
 	public Dictionary<string, string> Variables { get; set; } = new(ScheduleVariables.NameComparer);
 
-	public SKBitmap? Background { get; set; }
+	public string? BackgroundAssetId { get; set; }
+
+	public SKBitmap? Background => BackgroundAssetId is { } id && assets.TryGetValue(id, out var asset) ? asset.Bitmap : null;
 
 	public int Width => Background?.Width ?? 0;
 
 	public int Height => Background?.Height ?? 0;
 
-	/// <summary>The elements at the top level of the hierarchy, in rendering order, bottom first; groups draw their own children.</summary>
+	public IReadOnlyDictionary<string, DocumentAsset> Assets => assets;
+
 	public IReadOnlyList<CanvasElement> RootElements => rootElements;
 
-	/// <summary>User-placed aligning lines in document coordinates; drawn in the editor only.</summary>
 	public IReadOnlyList<Guide> Guides => guides;
 
-	/// <summary>The elements that share a parent with <paramref name="element"/>, i.e. its siblings in the hierarchy.</summary>
 	public IReadOnlyList<CanvasElement> SiblingsOf(CanvasElement element) => element.Parent?.Children ?? rootElements;
 
-	/// <summary>Whether <paramref name="element"/> is anywhere in the hierarchy, inside any group.</summary>
 	public bool ContainsElement(CanvasElement element)
 	{
 		if (element.Parent is { } parent)
@@ -53,14 +49,11 @@ public sealed class Document
 		return rootElements.Contains(element);
 	}
 
-	/// <summary>Adds an element to the document root without recording it in the undo history.</summary>
-	public void Add(CanvasElement element) => Insert(null, element, rootElements.Count);
-
-	/// <summary>Adds an element to the document root and records the addition in the undo history.</summary>
-	public void AddTracked(CanvasElement element)
+	public void Add(CanvasElement element, bool recordUndo)
 	{
 		Insert(null, element, rootElements.Count);
-		History.Push(new ElementCollectionAction(null, element, rootElements.Count - 1, added: true));
+		if(recordUndo)
+			History.Push(new ElementCollectionAction(null, element, rootElements.Count - 1, added: true));
 	}
 
 	/// <summary>Adds several elements to the document root in order and records the whole addition as one undo step.</summary>
@@ -95,21 +88,81 @@ public sealed class Document
 		return true;
 	}
 
-	/// <summary>
-	/// Puts <paramref name="replacement"/> in place of <paramref name="element"/> — same container, same layering slot —
-	/// and records the swap in the undo history. Used to swap an element whose whole identity changed (e.g. an image's
-	/// bitmap, which no element state carries) while keeping its box on the canvas.
-	/// </summary>
-	public void ReplaceElementTracked(CanvasElement element, CanvasElement replacement)
+	public string AddAsset(SKBitmap bitmap, string name)
 	{
-		var parent = element.Parent;
-		var index = IndexOf(element);
-		if (index < 0)
-			return;
+		var id = Guid.NewGuid().ToString("N");
+		assets.Add(id, new DocumentAsset(id, name, bitmap));
+		RaiseChanged();
+		return id;
+	}
 
-		RemoveFrom(element);
-		Insert(parent, replacement, index);
-		History.Push(new ElementReplacementAction(parent, element, replacement, index, "Replace " + replacement.Kind));
+	public string SetBackgroundAsset(SKBitmap bitmap, string name)
+	{
+		var id = AddAsset(bitmap, name);
+		BackgroundAssetId = id;
+		RaiseChanged();
+		return id;
+	}
+
+	internal void RestoreAsset(string id, string name, SKBitmap bitmap) => assets.Add(id, new DocumentAsset(id, name, bitmap));
+
+	public int CountAssetReferences(string id)
+	{
+		var count = BackgroundAssetId == id ? 1 : 0;
+		foreach (var element in rootElements)
+			count += CountAssetReferences(element, id);
+		return count;
+	}
+
+	private static int CountAssetReferences(CanvasElement element, string id)
+	{
+		var count = element is ImageElement image && image.AssetId == id ? 1 : 0;
+		if (element is GroupElement group)
+			foreach (var child in group.Children)
+				count += CountAssetReferences(child, id);
+		return count;
+	}
+
+	/// <summary>Registers a copy of the asset <paramref name="id"/> names under a fresh id and returns the new id, or null when the asset is unknown.</summary>
+	public string? DuplicateAsset(string id)
+	{
+		if (!assets.TryGetValue(id, out var asset))
+			return null;
+		return AddAsset(asset.Bitmap.Copy(), asset.Name + " copy");
+	}
+
+	public bool RenameAssetTracked(string id, string name)
+	{
+		if (!assets.TryGetValue(id, out var asset) || asset.Name == name)
+			return false;
+
+		var old = asset.Name;
+		asset.Name = name;
+		History.Push(new AssetRenamedAction(asset, old, name));
+		RaiseChanged();
+		return true;
+	}
+
+	public bool RemoveAssetTracked(string id)
+	{
+		if (!assets.TryGetValue(id, out var asset) || CountAssetReferences(id) > 0)
+			return false;
+
+		assets.Remove(id);
+		History.Push(new AssetRemovedAction(asset));
+		RaiseChanged();
+		return true;
+	}
+
+	/// <summary>Removes the asset <paramref name="id"/> names without recording it, e.g. when redoing a removal; returns false when it is unknown or still referenced.</summary>
+	internal bool RemoveAsset(string id)
+	{
+		if (!assets.ContainsKey(id) || CountAssetReferences(id) > 0)
+			return false;
+
+		assets.Remove(id);
+		RaiseChanged();
+		return true;
 	}
 
 	/// <summary>
@@ -370,14 +423,12 @@ public sealed class Document
 	/// <summary>Where <paramref name="element"/> currently sits in the hierarchy and what local transform it carries there.</summary>
 	private ElementParentage CaptureParentage(CanvasElement element) => new(element.Parent, IndexOf(element), element.Position, element.Rotation);
 
-	/// <summary>Adds a guide line without recording it in the undo history.</summary>
 	public void AddGuide(Guide guide)
 	{
 		guides.Add(guide);
 		RaiseChanged();
 	}
 
-	/// <summary>Removes a guide line. Returns false when the guide is not in the document.</summary>
 	public bool RemoveGuide(Guide guide)
 	{
 		if (!guides.Remove(guide))
@@ -389,10 +440,11 @@ public sealed class Document
 
 	internal void PrepareNewWithBackground(SKBitmap bitmap)
 	{
-		this.Background = bitmap;
 		rootElements.Clear();
 		guides.Clear();
+		assets.Clear();
 		History.Clear();
+		BackgroundAssetId = AddAsset(bitmap, "Background");
 		RaiseChanged();
 	}
 }

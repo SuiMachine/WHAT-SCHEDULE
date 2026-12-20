@@ -1,0 +1,17 @@
+<!--
+	Copyright (C) 2026 Sui_VT
+	Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
+-->
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:WhatSchedule"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="WhatSchedule.Controls.Dialogs.AssetsEditorDialog"
+        Title="Assets Editor"
+        CanResize="True"
+        ShowInTaskbar="False"
+        Background="{x:Static app:ThemeDefinition.Background}">
+</Window>

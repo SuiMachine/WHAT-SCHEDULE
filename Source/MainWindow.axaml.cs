@@ -279,6 +279,7 @@ public partial class MainWindow : Window
 	}
 
 	//Added elements land in the top left corner of the document, since a menu click carries no canvas position.
+	private async void OnAssetsEditorClick(object? sender, EventArgs e) => await AssetsEditorDialog.ShowAsync(this);
 
 	private async void OnAddLabelClick(object? sender, EventArgs e) => await Canvas.Menus.AddLabelAsync(new SKPoint(0, 0));
 

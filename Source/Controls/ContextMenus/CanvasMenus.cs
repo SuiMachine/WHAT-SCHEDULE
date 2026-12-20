@@ -151,11 +151,20 @@ internal sealed class CanvasMenus
 		var addLabel = new MenuItem { Header = "Add Label..." };
 		addLabel.Click += async (_, _) => await AddLabelAsync(contextMenuPosition);
 
-		var addImage = new MenuItem { Header = "Add Image..." };
-		addImage.Click += async (_, _) => await AddImageAsync(contextMenuPosition);
+		//The two image creation paths sit under one parent so the menu stays short; both open a dialog.
+		var createImage = new MenuItem { Header = "Create image" };
+
+		var addImageImport = new MenuItem { Header = "Import new..." };
+		addImageImport.Click += async (_, _) => await AddImageAsync(contextMenuPosition);
+
+		var addImageAsset = new MenuItem { Header = "Select asset..." };
+		addImageAsset.Click += async (_, _) => await AddImageFromAssetAsync(contextMenuPosition);
+
+		createImage.Items.Add(addImageImport);
+		createImage.Items.Add(addImageAsset);
 
 		menu.Items.Add(addLabel);
-		menu.Items.Add(addImage);
+		menu.Items.Add(createImage);
 		menu.Items.Add(replaceImageItem);
 		menu.Items.Add(new Separator());
 		menu.Items.Add(bringForwardItem);
@@ -217,6 +226,23 @@ internal sealed class CanvasMenus
 			return;
 
 		var assetId = document.AddAsset(bitmap, files[0].Name);
+		document.Add(new ImageElement(document, assetId, position), true);
+	}
+
+	/// <summary>Adds an image element at <paramref name="position"/> drawing an asset the user picks from the document's existing assets.</summary>
+	public async Task AddImageFromAssetAsync(SKPoint position)
+	{
+		var document = canvas.Document;
+		if (document is null || document.Width <= 0 || document.Height <= 0)
+			return;
+
+		if (TopLevel.GetTopLevel(canvas) is not Window window)
+			return;
+
+		var assetId = await AssetsEditorDialog.PickAssetAsync(window, document);
+		if (assetId is null)
+			return;
+
 		document.Add(new ImageElement(document, assetId, position), true);
 	}
 

@@ -107,15 +107,13 @@ public class PreviewCanvas : Control, IDisposable
 
 	/// <summary>The arrow keys currently held down; the nudge entry commits when the last one is released.</summary>
 	private readonly HashSet<Key> heldArrowKeys = new();
-
-	/// <summary>The element copied by Ctrl+C or cut, waiting to be pasted.</summary>
 	private CanvasElement? clipboardElement;
 
-	/// <summary>How many times the current clipboard content was pasted, so each paste lands one step further from the original position.</summary>
 	private int pasteCount;
-
-	/// <summary>The gap between pasted elements, in document pixels.</summary>
 	private const float PasteStep = 20f;
+
+	/// <summary>Asset ids a paste re-registered in the current document, by the id they had in the document the copy came from.</summary>
+	private readonly Dictionary<string, string> pasteAssetRemap = new();
 
 	/// <summary>
 	/// The group the canvas was drilled into by double-clicking it or selecting its child elsewhere
@@ -475,13 +473,43 @@ public class PreviewCanvas : Control, IDisposable
 
 		//The first paste lands where the element was copied from; repeats step away so they do not overlap exactly.
 		var element = clipboardElement.Clone();
+		//A paste into a different document than the copy came from re-registers the assets it references there.
+		RemapAssets(element, document);
 		var step = PasteStep * pasteCount;
 		element.Position = new SKPoint(clipboardElement.Position.X + step, clipboardElement.Position.Y + step);
 		pasteCount++;
 
-		document.AddTracked(element);
+		document.Add(element, true);
 		Selection.SelectedElement = element;
 		return true;
+	}
+
+	/// <summary>
+	/// Points every image in the pasted tree at an asset of <paramref name="target"/>: one already there keeps its id,
+	/// one missing is re-registered from the tree's own document. The mapping is remembered per source asset, so
+	/// repeated pastes share one re-registered asset instead of stacking copies.
+	/// </summary>
+	private void RemapAssets(CanvasElement element, Document target)
+	{
+		if (element is ImageElement image && !target.Assets.ContainsKey(image.AssetId))
+		{
+			if (!pasteAssetRemap.TryGetValue(image.AssetId, out var newId) || !target.Assets.ContainsKey(newId))
+			{
+				if (image.Document is not { } source || !source.Assets.TryGetValue(image.AssetId, out var asset))
+					return;
+				newId = target.AddAsset(asset.Bitmap, asset.Name);
+				pasteAssetRemap[image.AssetId] = newId;
+			}
+			image.AssetId = newId;
+		}
+
+		if (element is GroupElement group)
+		{
+			foreach (var child in group.Children)
+			{
+				RemapAssets(child, target);
+			}
+		}
 	}
 
 	/// <summary>
@@ -547,6 +575,8 @@ public class PreviewCanvas : Control, IDisposable
 			if (change.NewValue is Document newDocument)
 				newDocument.Changed += OnDocumentChanged;
 
+			//Asset ids are only unique within one document, so the paste remap cannot outlive the document it mapped into.
+			pasteAssetRemap.Clear();
 			Surface.Dispose();
 			Viewport.ResetFit();
 			Selection.SelectedElement = null;
@@ -626,8 +656,9 @@ public class PreviewCanvas : Control, IDisposable
 				continue;
 
 			//The file's own name names the element, so a dropped batch does not show as a wall of "Image".
-			var image = new ImageElement(bitmap, position + new SKPoint(PasteStep * step, PasteStep * step)) { Name = file.Name };
-			document.AddTracked(image);
+			var assetId = document.AddAsset(bitmap, file.Name);
+			var image = new ImageElement(document, assetId, position + new SKPoint(PasteStep * step, PasteStep * step)) { Name = file.Name };
+			document.Add(image, true);
 			last = image;
 			step++;
 		}

@@ -363,7 +363,7 @@ public sealed class ElementHierarchyView : Control
 			return;
 
 		var group = new GroupElement();
-		document.AddTracked(group);
+		document.Add(group, true);
 		canvas.Selection.SelectedElement = group;
 		canvas.DrillGroup = null;
 		canvas.Focus();

@@ -41,6 +41,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Update="Controls\Dialogs\AssetsEditorDialog.axaml.cs">
+      <DependentUpon>AssetsEditorDialog.axaml</DependentUpon>
+    </Compile>
     <Compile Update="Controls\Dialogs\ColorPickerDIalog.axaml.cs">
       <DependentUpon>ColorPickerDialog.axaml</DependentUpon>
     </Compile>

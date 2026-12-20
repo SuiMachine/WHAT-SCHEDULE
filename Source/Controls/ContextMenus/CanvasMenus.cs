@@ -151,11 +151,20 @@ internal sealed class CanvasMenus
 		var addLabel = new MenuItem { Header = "Add Label..." };
 		addLabel.Click += async (_, _) => await AddLabelAsync(contextMenuPosition);
 
-		var addImage = new MenuItem { Header = "Add Image..." };
-		addImage.Click += async (_, _) => await AddImageAsync(contextMenuPosition);
+		//The two image creation paths sit under one parent so the menu stays short; both open a dialog.
+		var createImage = new MenuItem { Header = "Create image" };
+
+		var addImageImport = new MenuItem { Header = "Import new..." };
+		addImageImport.Click += async (_, _) => await AddImageAsync(contextMenuPosition);
+
+		var addImageAsset = new MenuItem { Header = "Select asset..." };
+		addImageAsset.Click += async (_, _) => await AddImageFromAssetAsync(contextMenuPosition);
+
+		createImage.Items.Add(addImageImport);
+		createImage.Items.Add(addImageAsset);
 
 		menu.Items.Add(addLabel);
-		menu.Items.Add(addImage);
+		menu.Items.Add(createImage);
 		menu.Items.Add(replaceImageItem);
 		menu.Items.Add(new Separator());
 		menu.Items.Add(bringForwardItem);
@@ -186,7 +195,7 @@ internal sealed class CanvasMenus
 			return;
 
 		var element = new LabelElement { Text = text.Trim(), Position = position };
-		document.AddTracked(element);
+		document.Add(element, true);
 		canvas.Selection.SelectedElement = element;
 		canvas.Focus();
 		canvas.InvalidateVisual();
@@ -216,14 +225,27 @@ internal sealed class CanvasMenus
 		if (bitmap is null)
 			return;
 
-		document.AddTracked(new ImageElement(bitmap, position));
+		var assetId = document.AddAsset(bitmap, files[0].Name);
+		document.Add(new ImageElement(document, assetId, position), true);
 	}
 
-	/// <summary>
-	/// Replaces <paramref name="element"/>'s bitmap with one picked from a file, keeping the element's box: a bitmap whose
-	/// aspect ratio matches swaps in uncropped, a taller one is center-cropped off its top and bottom and a wider one off
-	/// its left and right sides (with the user warned first, since pixels are lost) so the bitmap fills the box.
-	/// </summary>
+	/// <summary>Adds an image element at <paramref name="position"/> drawing an asset the user picks from the document's existing assets.</summary>
+	public async Task AddImageFromAssetAsync(SKPoint position)
+	{
+		var document = canvas.Document;
+		if (document is null || document.Width <= 0 || document.Height <= 0)
+			return;
+
+		if (TopLevel.GetTopLevel(canvas) is not Window window)
+			return;
+
+		var assetId = await AssetsEditorDialog.PickAssetAsync(window, document);
+		if (assetId is null)
+			return;
+
+		document.Add(new ImageElement(document, assetId, position), true);
+	}
+
 	public async Task ReplaceImageAsync(ImageElement element)
 	{
 		var document = canvas.Document;
@@ -233,40 +255,25 @@ internal sealed class CanvasMenus
 		if (TopLevel.GetTopLevel(canvas) is not Window window)
 			return;
 
-		var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-		{
-			Title = "Replace image",
-			AllowMultiple = false,
-			FileTypeFilter = [FilePickerFileTypes.ImageAll],
-		});
-		if (files.Count != 1)
+		var assetId = await AssetsEditorDialog.PickAssetAsync(window, document);
+		if (assetId is null || assetId == element.AssetId)
 			return;
 
-		await using var stream = await files[0].OpenReadAsync();
-		var bitmap = SKBitmap.Decode(stream);
-		if (bitmap is null)
-		{
-			await ConfirmationDialog.ShowMessage(window, "Replace Image", "The file could not be loaded as an image.");
-			return;
-		}
-
-		var fit = element.MeasureBitmapFit(bitmap);
+		var fit = element.MeasureBitmapFit(document.Assets[assetId].Bitmap);
 		if (fit != BitmapFit.Same)
 		{
 			var relation = fit == BitmapFit.Taller ? "taller than" : "wider than";
 			var cropped = fit == BitmapFit.Taller ? "from the top and bottom" : "from the left and right sides";
 			if (!await ConfirmationDialog.ShowDialog(window, "Replace Image",
 				$"The new image is {relation} the image it replaces, so it will be cropped {cropped} to fit the replaced image's box. Replace it anyway?", "Replace"))
-			{
-				bitmap.Dispose();
 				return;
-			}
 		}
 
-		var replacement = element.CreateReplacement(bitmap);
-		document.ReplaceElementTracked(element, replacement);
-		canvas.Selection.SelectedElement = replacement;
+		var before = element.CaptureState();
+		element.RetargetAsset(assetId);
+		document.RecordStateChange(element, before, "Replace Image");
+		//RecordStateChange only files the undo entry; the redraw happens through Changed, which marks the surface dirty.
+		document.RaiseChanged();
 		canvas.Focus();
-		canvas.InvalidateVisual();
 	}
 }

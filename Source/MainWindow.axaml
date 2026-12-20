@@ -82,8 +82,8 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 					<NativeMenu x:DataType="vm:MainWindowViewModel">
 						<NativeMenuItem Header="New..." Command="{Binding NewScheduleCommand}" Gesture="Ctrl+N" />
 						<NativeMenuItem Header="Load..." Command="{Binding LoadCommand}" Gesture="Ctrl+O" />
-						<NativeMenuItem Header="Save..." Command="{Binding SaveCommand}" Gesture="Ctrl+S" />
 						<NativeMenuItem Header="Import PSD..." Click="OnImportPsdClick" />
+						<NativeMenuItem Header="Save..." Command="{Binding SaveCommand}" Gesture="Ctrl+S" />
 						<NativeMenuItem Header="Export..." Command="{Binding ExportCommand}" Gesture="Ctrl+E" />
 						<NativeMenuItemSeparator />
 						<NativeMenuItem Header="Settings..." Click="OnSettingsClick" />
@@ -105,11 +105,20 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 					</NativeMenu>
 				</NativeMenuItem.Menu>
 			</NativeMenuItem>
-			<NativeMenuItem Header="Add">
+			<NativeMenuItem Header="Assets">
 				<NativeMenuItem.Menu>
 					<NativeMenu>
-						<NativeMenuItem Header="Label..." Click="OnAddLabelClick" />
-						<NativeMenuItem Header="Image..." Click="OnAddImageClick" />
+						<NativeMenuItem Header="Assets editor..." Click="OnAssetsEditorClick" />
+						<NativeMenuItemSeparator />
+						<NativeMenuItem Header="Create a label..." Click="OnAddLabelClick" />
+						<NativeMenuItem Header="Create image">
+							<NativeMenuItem.Menu>
+								<NativeMenu>
+									<NativeMenuItem Header="Import new..." Click="OnAddImageClick" />
+									<NativeMenuItem Header="Select asset..." Click="OnAddImageFromAssetClick" />
+								</NativeMenu>
+							</NativeMenuItem.Menu>
+						</NativeMenuItem>
 					</NativeMenu>
 				</NativeMenuItem.Menu>
 			</NativeMenuItem>

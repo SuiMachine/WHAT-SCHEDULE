@@ -38,7 +38,10 @@ public partial class MainWindow : Window
 	{
 		base.OnOpened(e);
 		if (DataContext is MainWindowViewModel viewModel)
+		{
 			viewModel.StorageProvider = StorageProvider;
+			viewModel.OwnerWindow = this;
+		}
 
 		RefreshMenuGestures();
 
@@ -279,10 +282,17 @@ public partial class MainWindow : Window
 	}
 
 	//Added elements land in the top left corner of the document, since a menu click carries no canvas position.
+	private async void OnAssetsEditorClick(object? sender, EventArgs e)
+	{
+		if (DataContext is MainWindowViewModel viewModel)
+			await AssetsEditorDialog.ShowAsync(this, viewModel.Document);
+	}
 
 	private async void OnAddLabelClick(object? sender, EventArgs e) => await Canvas.Menus.AddLabelAsync(new SKPoint(0, 0));
 
 	private async void OnAddImageClick(object? sender, EventArgs e) => await Canvas.Menus.AddImageAsync(new SKPoint(0, 0));
+
+	private async void OnAddImageFromAssetClick(object? sender, EventArgs e) => await Canvas.Menus.AddImageFromAssetAsync(new SKPoint(0, 0));
 
 	//A Photoshop import replaces the whole project: the file's background layer becomes the document background, its size the document's size, and its layers the only elements.
 	private async void OnImportPsdClick(object? sender, EventArgs e)
@@ -302,12 +312,14 @@ public partial class MainWindow : Window
 		if (files.Count != 1)
 			return;
 
+		//The import builds a fresh document, so a file that fails to parse leaves the current project untouched.
+		var document = new Document();
 		PsdImportResult import;
 		await using (var stream = await files[0].OpenReadAsync())
 		{
 			try
 			{
-				import = PsdImporter.Import(stream);
+				import = PsdImporter.Import(stream, document);
 			}
 			catch (Exception error) when (error is InvalidDataException or ArgumentException)
 			{
@@ -316,9 +328,10 @@ public partial class MainWindow : Window
 			}
 		}
 
-		viewModel.Document.PrepareNewWithBackground(import.Background);
+		document.SetBackgroundAsset(import.Background, "Background");
 		if (import.Elements.Count > 0)
-			viewModel.Document.AddRangeTracked(import.Elements, "Import PSD");
+			document.AddRangeTracked(import.Elements, "Import PSD");
+		viewModel.ReplaceDocument(document);
 	}
 
 	//The clipboard is internal to the canvas; the menu items cover focus it loses to other controls.

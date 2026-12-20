@@ -2,6 +2,7 @@
 // Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 
 using System.Globalization;
+using System.IO.Compression;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SkiaSharp;
@@ -10,12 +11,11 @@ using WhatSchedule.Rendering.Definitions;
 
 namespace WhatSchedule.Documents
 {
-	/// <summary>
-	/// Saves and loads a document as JSON: the background image, the guide lines
-	/// and every element, with bitmaps embedded as base64-encoded PNG.
-	/// </summary>
 	public static class DocumentSerializer
 	{
+		/// <summary>The name of the JSON entry inside the saved archive.</summary>
+		private const string DocumentEntryName = "document.json";
+
 		private static readonly JsonSerializer Serializer = JsonSerializer.Create(new JsonSerializerSettings
 		{
 			NullValueHandling = NullValueHandling.Ignore,
@@ -28,26 +28,96 @@ namespace WhatSchedule.Documents
 		{
 			ArgumentNullException.ThrowIfNull(stream);
 
-			using var reader = new StreamReader(stream, leaveOpen: true);
-			using var jsonReader = new JsonTextReader(reader);
-			var data = Serializer.Deserialize<DocumentData>(jsonReader)
-				?? throw new JsonSerializationException("The file does not contain a schedule document.");
-			return FromData(data);
+			//Files saved before compression are plain JSON; newer ones are zip archives holding it.
+			if (!stream.CanSeek)
+			{
+				using var buffer = new MemoryStream();
+				stream.CopyTo(buffer);
+				buffer.Position = 0;
+				return Load(buffer);
+			}
+
+			return IsZipArchive(stream) ? LoadArchive(stream) : ReadJson(stream);
 		}
 
-		public static void Save(Document document, Stream stream)
+		/// <summary>Whether the stream starts with the zip magic bytes; the stream's position is left unchanged.</summary>
+		private static bool IsZipArchive(Stream stream)
+		{
+			var position = stream.Position;
+			Span<byte> magic = stackalloc byte[2];
+			var read = stream.Read(magic);
+			stream.Position = position;
+			return read == 2 && magic[0] == (byte)'P' && magic[1] == (byte)'K';
+		}
+
+		private static Document LoadArchive(Stream stream)
+		{
+			using var archive = OpenArchive(stream);
+			var entry = archive.GetEntry(DocumentEntryName)
+				?? throw new JsonSerializationException("The file does not contain a schedule document.");
+			using var entryStream = entry.Open();
+			return ReadJson(entryStream);
+		}
+
+		/// <summary>Reads the JSON document from the stream, whether it lies in an archive or in a plain file.</summary>
+		private static Document ReadJson(Stream stream)
+		{
+			using var reader = new StreamReader(stream, leaveOpen: true);
+			using var jsonReader = new JsonTextReader(reader);
+			try
+			{
+				var data = Serializer.Deserialize<DocumentData>(jsonReader)
+					?? throw new JsonSerializationException("The file does not contain a schedule document.");
+				return FromData(data);
+			}
+			catch (JsonReaderException error)
+			{
+				throw new JsonSerializationException("The file does not contain a schedule document.", error);
+			}
+		}
+
+		/// <summary>Opens the stream as a read archive; anything that is not a zip archive is rejected with a clear error.</summary>
+		private static ZipArchive OpenArchive(Stream stream)
+		{
+			try
+			{
+				return new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+			}
+			catch (InvalidDataException error)
+			{
+				throw new JsonSerializationException("The file is not a schedule document.", error);
+			}
+		}
+
+		/// <summary>Saves the document as JSON, wrapped in a deflated zip archive when <paramref name="compressed"/> is set, as plain JSON otherwise. Loading accepts both.</summary>
+		public static void Save(Document document, Stream stream, bool compressed = true)
 		{
 			ArgumentNullException.ThrowIfNull(document);
 			ArgumentNullException.ThrowIfNull(stream);
 
 			DocumentData data = ToData(document);
-			using StreamWriter writer = new(stream, leaveOpen: true);
+			if (!compressed)
+			{
+				WriteJson(stream, data);
+				return;
+			}
+
+			using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
+			var entry = archive.CreateEntry(DocumentEntryName, CompressionLevel.Optimal);
+			using var entryStream = entry.Open();
+			WriteJson(entryStream, data);
+		}
+
+		private static void WriteJson(Stream stream, DocumentData data)
+		{
+			using var writer = new StreamWriter(stream, leaveOpen: true);
 			Serializer.Serialize(writer, data);
 		}
 
 		private static DocumentData ToData(Document document) => new()
 		{
-			Background = EncodePng(document.Background),
+			BackgroundAssetId = document.BackgroundAssetId,
+			Assets = document.Assets.Values.Select(ToData).ToList(),
 			Guides = new List<Guide>(document.Guides),
 			Elements = document.RootElements.Select(ToData).ToList(),
 
@@ -58,13 +128,45 @@ namespace WhatSchedule.Documents
 			Variables = document.Variables.Count > 0 ? new Dictionary<string, string>(document.Variables) : null,
 		};
 
+		private static AssetData ToData(DocumentAsset asset) => new()
+		{
+			Id = asset.Id,
+			Name = asset.Name,
+			Png = EncodePng(asset.Bitmap),
+		};
 		private static Document FromData(DocumentData data)
 		{
-			var background = data.Background is null ? null : SKBitmap.Decode(Convert.FromBase64String(data.Background));
-			if (background is null)
+			var document = new Document();
+
+			//The assets load first, so the background and the elements can resolve their references.
+			if (data.Assets is { } assets)
+			{
+				foreach (var asset in assets)
+				{
+					var bitmap = asset.Png is null ? null : SKBitmap.Decode(Convert.FromBase64String(asset.Png));
+					if (bitmap is null)
+						throw new JsonSerializationException("An asset could not be decoded.");
+					document.RestoreAsset(asset.Id, asset.Name ?? "Asset", bitmap);
+				}
+			}
+
+			if (data.BackgroundAssetId is { } backgroundId)
+			{
+				if (!document.Assets.ContainsKey(backgroundId))
+					throw new JsonSerializationException("The document background references an asset the file does not contain.");
+				document.BackgroundAssetId = backgroundId;
+			}
+			else if (data.Background is { } backgroundBase64)
+			{
+				//Files saved before assets existed carry the background inline; it migrates into the store.
+				var background = SKBitmap.Decode(Convert.FromBase64String(backgroundBase64));
+				if (background is null)
+					throw new JsonSerializationException("The document background could not be decoded.");
+				document.BackgroundAssetId = document.AddAsset(background, "Background");
+			}
+			else
 				throw new JsonSerializationException("The document background could not be decoded.");
 
-			var document = new Document { Background = background };
 			foreach (var guide in data.Guides)
 				document.AddGuide(guide);
 
@@ -77,7 +179,7 @@ namespace WhatSchedule.Documents
 			}
 
 			foreach (var element in data.Elements)
-				document.Add(FromData(element));
+				document.Add(FromData(document, element), false);
 			return document;
 		}
 
@@ -203,7 +305,7 @@ namespace WhatSchedule.Documents
 					Name = element.Name,
 					Position = ToData(image.Position),
 					Rotation = image.Rotation,
-					Png = EncodePng(image.Bitmap),
+					Asset = image.AssetId,
 					Width = image.Width,
 					Height = image.Height,
 					CropLeft = image.Crop.Left,
@@ -239,7 +341,7 @@ namespace WhatSchedule.Documents
 			return data;
 		}
 
-		private static CanvasElement FromData(CanvasElement.ElementData data)
+		private static CanvasElement FromData(Document document, CanvasElement.ElementData data)
 		{
 			var position = data.Position;
 			CanvasElement element;
@@ -256,7 +358,7 @@ namespace WhatSchedule.Documents
 						//An empty vertex list would clip nothing forever and save forever, so it loads as no mask at all.
 						restored.Mask = group.Mask is { Count: > 0 } mask ? mask.Select(vertex => ToSKPoint(vertex)).ToList() : null;
 						foreach (var child in group.Children)
-							restored.InsertChild(FromData(child), restored.Children.Count);
+							restored.InsertChild(FromData(document, child), restored.Children.Count);
 						element = restored;
 						break;
 					}
@@ -304,11 +406,26 @@ namespace WhatSchedule.Documents
 					}
 				case ImageElement.ImageElementData image:
 					{
-						var bitmap = image.Png is null ? null : SKBitmap.Decode(Convert.FromBase64String(image.Png));
-						if (bitmap is null)
-							throw new JsonSerializationException("An image element could not be decoded.");
+						string assetId;
+						if (image.Asset is { } id)
+						{
+							if (!document.Assets.ContainsKey(id))
+								throw new JsonSerializationException("An image element references an asset the file does not contain.");
+							assetId = id;
+						}
+						else if (image.Png is { } png)
+						{
+							//Files saved before assets existed carry the image inline; it migrates into the store as its own asset.
+							var migrated = SKBitmap.Decode(Convert.FromBase64String(png));
+							if (migrated is null)
+								throw new JsonSerializationException("An image element could not be decoded.");
+							assetId = document.AddAsset(migrated, data.Name ?? "Image");
+						}
+						else
+							throw new JsonSerializationException("An image element carries no image.");
 
-						var restored = new ImageElement(bitmap, ToSKPoint(position))
+						var bitmap = document.Assets[assetId].Bitmap;
+						var restored = new ImageElement(document, assetId, ToSKPoint(position))
 						{
 							Width = image.Width ?? bitmap.Width,
 							Height = image.Height ?? bitmap.Height,
@@ -430,45 +547,48 @@ namespace WhatSchedule.Documents
 
 	public sealed class DocumentData
 	{
-		public int Version { get; set; } = 1;
+		public int Version { get; set; } = 2;
 
-		public string? Background { get; set; } //Saved as base64, but we'll add an option to load a new background
+		public string? BackgroundAssetId { get; set; }
+
+		public string? Background { get; set; }
+
+		public List<AssetData>? Assets { get; set; }
 
 		public List<Guide> Guides { get; set; } = new();
 
 		public List<CanvasElement.ElementData> Elements { get; set; } = new();
 
-		/// <summary>The week the schedule covers and displays its dates and times by; null in files saved before the week was stored.</summary>
 		public WeekData? Week { get; set; }
 
-		/// <summary>The document's custom variables by the names the labels reference them with; null when the document defines none.</summary>
 		public Dictionary<string, string>? Variables { get; set; }
 	}
 
-	/// <summary>JSON shape of the schedule's week: the settings its variables display by, the zone conversions
-	/// it offers and its seven day entries. Fields are nullable so files saved by older versions load unchanged.</summary>
+	/// <summary>JSON shape of one stored image asset: the id elements reference, its display name and its pixels as base64 PNG.</summary>
+	public sealed class AssetData
+	{
+		public string Id { get; set; } = string.Empty;
+
+		public string? Name { get; set; }
+
+		public string? Png { get; set; }
+	}
+
 	public sealed class WeekData
 	{
-		/// <summary>The Monday the week starts on, as yyyy-MM-dd; null keeps the current week the fresh week starts with.</summary>
 		public string? WeekStart { get; set; }
 
-		/// <summary>The format the stream start times display by, "Hour24" or "Hour12"; null keeps the default 24-hour one.</summary>
 		public string? TimeFormat { get; set; }
 
-		/// <summary>The culture the dates display by, "Local" or "EnUs"; null keeps the system's culture.</summary>
 		public string? DateCulture { get; set; }
 
-		/// <summary>The zone the stream start times belong to, as a portable (IANA) ID; null means the system's local zone.</summary>
 		public string? TimeZoneId { get; set; }
 
-		/// <summary>The named conversions of the stream start times into other time zones.</summary>
 		public List<ConversionData>? Conversions { get; set; }
 
-		/// <summary>The week's day entries, Monday first.</summary>
 		public List<DayEntryData>? Days { get; set; }
 	}
 
-	/// <summary>JSON shape of one of the week's named zone conversions.</summary>
 	public sealed class ConversionData
 	{
 		/// <summary>The suffix the conversion's variable names carry, e.g. "ET" in "Monday_Time_ET".</summary>
@@ -478,16 +598,12 @@ namespace WhatSchedule.Documents
 		public string? TimeZoneId { get; set; }
 	}
 
-	/// <summary>JSON shape of the stream plan for one day of the week.</summary>
 	public sealed class DayEntryData
 	{
-		/// <summary>The day's stream title; null keeps the day's default placeholder title.</summary>
 		public string? StreamTitle { get; set; }
 
-		/// <summary>Whether the streamer streams that day; null (or false) means the day has no stream.</summary>
 		public bool? IsStreaming { get; set; }
 
-		/// <summary>The day's stream start time as HH:mm; null keeps the default of 17:30.</summary>
 		public string? StreamTime { get; set; }
 	}
 }

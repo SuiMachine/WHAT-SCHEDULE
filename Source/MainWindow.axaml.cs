@@ -285,7 +285,7 @@ public partial class MainWindow : Window
 	private async void OnAssetsEditorClick(object? sender, EventArgs e)
 	{
 		if (DataContext is MainWindowViewModel viewModel)
-			await AssetsEditorDialog.ShowAsync(this, viewModel.Document);
+			await AssetsManagerDialog.ShowAsync(this, viewModel.Document);
 	}
 
 	private async void OnAddLabelClick(object? sender, EventArgs e) => await Canvas.Menus.AddLabelAsync(new SKPoint(0, 0));

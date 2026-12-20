@@ -108,7 +108,7 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 			<NativeMenuItem Header="Assets">
 				<NativeMenuItem.Menu>
 					<NativeMenu>
-						<NativeMenuItem Header="Assets editor..." Click="OnAssetsEditorClick" />
+						<NativeMenuItem Header="Assets manager..." Click="OnAssetsEditorClick" />
 						<NativeMenuItemSeparator />
 						<NativeMenuItem Header="Create a label..." Click="OnAddLabelClick" />
 						<NativeMenuItem Header="Create image">

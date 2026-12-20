@@ -239,7 +239,7 @@ internal sealed class CanvasMenus
 		if (TopLevel.GetTopLevel(canvas) is not Window window)
 			return;
 
-		var assetId = await AssetsEditorDialog.PickAssetAsync(window, document);
+		var assetId = await AssetsManagerDialog.PickAssetAsync(window, document);
 		if (assetId is null)
 			return;
 
@@ -255,7 +255,7 @@ internal sealed class CanvasMenus
 		if (TopLevel.GetTopLevel(canvas) is not Window window)
 			return;
 
-		var assetId = await AssetsEditorDialog.PickAssetAsync(window, document);
+		var assetId = await AssetsManagerDialog.PickAssetAsync(window, document);
 		if (assetId is null || assetId == element.AssetId)
 			return;
 

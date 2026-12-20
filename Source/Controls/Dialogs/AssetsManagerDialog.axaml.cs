@@ -17,7 +17,7 @@ using WhatSchedule.Documents;
 
 namespace WhatSchedule.Controls.Dialogs;
 
-public partial class AssetsEditorDialog : Window
+public partial class AssetsManagerDialog : Window
 {
 	private readonly Document document;
 	private readonly bool pickMode;
@@ -53,17 +53,17 @@ public partial class AssetsEditorDialog : Window
 	}
 
 	//The XAML loader needs a public parameterless constructor; the dialog itself always opens through ShowAsync or PickAssetAsync.
-	public AssetsEditorDialog() : this(new Document(), pickMode: false)
+	public AssetsManagerDialog() : this(new Document(), pickMode: false)
 	{
 	}
 
-	private AssetsEditorDialog(Document document, bool pickMode)
+	private AssetsManagerDialog(Document document, bool pickMode)
 	{
 		this.document = document;
 		this.pickMode = pickMode;
 		InitializeComponent();
 
-		Title = pickMode ? "Pick Asset" : "Assets Editor";
+		Title = pickMode ? "Pick Asset" : "Assets Manager";
 		PickButton.IsVisible = pickMode;
 		CloseButton.Content = pickMode ? "Cancel" : "Close";
 
@@ -92,14 +92,14 @@ public partial class AssetsEditorDialog : Window
 
 	internal static async Task ShowAsync(Window parent, Document document)
 	{
-		var window = new AssetsEditorDialog(document, pickMode: false);
+		var window = new AssetsManagerDialog(document, pickMode: false);
 		await window.ShowDialog<object?>(parent);
 	}
 
 	/// <summary>Opens the picker and returns the id of the asset the user chose, or null when they cancelled.</summary>
 	internal static async Task<string?> PickAssetAsync(Window parent, Document document)
 	{
-		var window = new AssetsEditorDialog(document, pickMode: true);
+		var window = new AssetsManagerDialog(document, pickMode: true);
 		await window.ShowDialog<object?>(parent);
 		return window.pickedAssetId;
 	}

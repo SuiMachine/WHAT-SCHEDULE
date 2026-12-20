@@ -188,6 +188,7 @@ public partial class AssetsEditorDialog : Window
 		}
 
 		var selectedId = SelectedAssetId;
+		var selectedIndex = AssetList.SelectedIndex;
 
 		//Collection expression can go suck a dick! To list()
 		rows = document.Assets.Values.Select(asset => new AssetRow(
@@ -196,7 +197,11 @@ public partial class AssetsEditorDialog : Window
 			GetThumbnail(asset),
 			document.CountAssetReferences(asset.Id).ToString(CultureInfo.InvariantCulture))).ToList();
 		AssetList.ItemsSource = rows;
-		SelectAsset(selectedId ?? string.Empty);
+
+		var index = selectedId is not null ? rows.FindIndex(row => row.Id == selectedId) : -1;
+		if (index < 0)
+			index = selectedIndex >= 0 ? Math.Min(selectedIndex, rows.Count - 1) : 0;
+		AssetList.SelectedIndex = rows.Count > 0 ? index : -1;
 		RefreshButtons();
 	}
 

@@ -709,9 +709,9 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 
 		activeDrag = drag;
-		//The anchor mode has no crop to preview, so Control never shows what the crop hides there.
+		//The anchor mode has no crop to preview, so Control never shows what the crop hides there; a 9-slice image is drawn whole, so it never crops either.
 		Selection.ShowCropBounds = !isAnchorMode && (drag is ElementCropDrag ||
-			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement));
+			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement and not NineSliceImageElement));
 		e.Pointer.Capture(this);
 		Cursor = drag.Cursor;
 		InvalidateVisual();
@@ -775,8 +775,8 @@ public class PreviewCanvas : Control, IDisposable
 			if (Selection.SelectedElement is not null && Selection.HitTestHandle(position, imageRect, Viewport.Scale) is { } corner)
 				return new ElementScaleDrag(this, corner);
 
-			//Control and an edge of the selection crops the image instead of scaling it.
-			if (Selection.SelectedElement is ImageElement && modifiers.HasFlag(KeyModifiers.Control) &&
+			//Control and an edge of the selection crops the image instead of scaling it; a 9-slice image is drawn whole, so it never crops.
+			if (Selection.SelectedElement is ImageElement and not NineSliceImageElement && modifiers.HasFlag(KeyModifiers.Control) &&
 				Selection.HitTestEdge(position, imageRect, Viewport.Scale) is { } edge)
 				return new ElementCropDrag(this, edge);
 

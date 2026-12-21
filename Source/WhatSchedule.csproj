@@ -50,6 +50,9 @@
     <Compile Update="Controls\Dialogs\AboutDialog.axaml.cs">
       <DependentUpon>AboutDialog.axaml</DependentUpon>
     </Compile>
+    <Compile Update="Controls\Dialogs\NineSliceEditorDialog.axaml.cs">
+      <DependentUpon>NineSliceEditorDialog.axaml</DependentUpon>
+    </Compile>
   </ItemGroup>
 
   <ItemGroup>

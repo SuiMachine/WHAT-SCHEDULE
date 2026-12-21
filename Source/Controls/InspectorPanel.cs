@@ -112,6 +112,7 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 	void IInspectorBuilder.AddSlider(string header, float minimum, float maximum, Func<float> getter, Action<float> setter) => AddSlider(header, minimum, maximum, getter, setter);
 	void IInspectorBuilder.AddColor(string header, Func<SKColor> getter, Action<SKColor> setter) => AddColor(header, getter, setter);
 	void IInspectorBuilder.AddImageReplaceButton() => AddImageReplaceButton();
+	void IInspectorBuilder.AddNineSliceEditorButton() => AddNineSliceEditorButton();
 	void IInspectorBuilder.AddVectorMaskEditor(GroupElement group) => AddVectorMaskEditor(group);
 	void IInspectorBuilder.AddFontBox(string header, Func<string> getter, Action<string> setter) => AddFontBox(header, getter, setter);
 	void IInspectorBuilder.AddSync(Action sync) => syncCallbacks.Add(sync);
@@ -728,6 +729,19 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		{
 			if (element is ImageElement image && canvas is not null)
 				await canvas.Menus.ReplaceImageAsync(image);
+		};
+
+		AddRow(string.Empty, button);
+	}
+
+	/// <summary>The button that opens the 9-slice editor for the selected 9-slice image; the whole flow lives in the canvas's menu handlers.</summary>
+	private void AddNineSliceEditorButton()
+	{
+		var button = new Button { Content = "Edit 9-Slice...", HorizontalAlignment = HorizontalAlignment.Stretch };
+		button.Click += async (_, _) =>
+		{
+			if (element is NineSliceImageElement nineSlice && canvas is not null)
+				await canvas.Menus.EditNineSliceAsync(nineSlice);
 		};
 
 		AddRow(string.Empty, button);

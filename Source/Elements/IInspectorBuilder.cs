@@ -47,6 +47,10 @@ public interface IInspectorBuilder
 	/// the element's box on the canvas and cropping the replacement to fill it when its aspect ratio differs.</summary>
 	void AddImageReplaceButton();
 
+	/// <summary>Adds a button that opens the 9-slice editor for the selected 9-slice image element, where its
+	/// slice margins are set on the bitmap's 3x3 grid and previewed stretched.</summary>
+	void AddNineSliceEditorButton();
+
 	/// <summary>Adds the group's vector mask editor: a button that enters the canvas's mask editing mode
 	/// (creating a mask covering the group's content when it has none) and turns into the one that leaves it, plus a button that removes the mask.</summary>
 	void AddVectorMaskEditor(GroupElement group);

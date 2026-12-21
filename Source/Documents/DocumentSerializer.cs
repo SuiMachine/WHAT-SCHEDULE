@@ -300,29 +300,8 @@ namespace WhatSchedule.Documents
 					FlipX = label.FlipX,
 					FlipY = label.FlipY
 				},
-				ImageElement image => new ImageElement.ImageElementData
-				{
-					Name = element.Name,
-					Position = ToData(image.Position),
-					Rotation = image.Rotation,
-					Asset = image.AssetId,
-					Width = image.Width,
-					Height = image.Height,
-					CropLeft = image.Crop.Left,
-					CropTop = image.Crop.Top,
-					CropRight = image.Bitmap.Width - image.Crop.Right,
-					CropBottom = image.Bitmap.Height - image.Crop.Bottom,
-					Opacity = image.Opacity,
-					CornerRadius = image.CornerRadius,
-					FlipX = image.FlipX,
-					FlipY = image.FlipY,
-					ShadowColor = ToData(image.ShadowColor),
-					ShadowBlur = image.ShadowBlur,
-					ShadowOffset = ToData(image.ShadowOffset),
-					TintColor = ToData(image.TintColor),
-					TintMode = image.TintMode.ToString(),
-					BlendMode = image.BlendMode.ToString()
-				},
+				NineSliceImageElement nineSlice => FillNineSliceData(nineSlice),
+				ImageElement image => FillImageData(new ImageElement.ImageElementData(), image),
 				_ => throw new NotSupportedException($"Cannot save {element.GetType().Name} elements.")
 			};
 
@@ -339,6 +318,85 @@ namespace WhatSchedule.Documents
 				data.Anchor = ToData(anchor);
 
 			return data;
+		}
+
+		/// <summary>Saves a 9-slice image: everything a plain image keeps, plus its four slice margins.</summary>
+		private static NineSliceImageElement.NineSliceImageElementData FillNineSliceData(NineSliceImageElement nineSlice)
+		{
+			var data = FillImageData(new NineSliceImageElement.NineSliceImageElementData(), nineSlice);
+			data.SliceLeft = nineSlice.SliceLeft;
+			data.SliceTop = nineSlice.SliceTop;
+			data.SliceRight = nineSlice.SliceRight;
+			data.SliceBottom = nineSlice.SliceBottom;
+			return data;
+		}
+
+		/// <summary>Fills the fields every image element saves, so plain and 9-slice images share one list.</summary>
+		private static T FillImageData<T>(T data, ImageElement image) where T : ImageElement.ImageElementData
+		{
+			data.Name = image.Name;
+			data.Position = ToData(image.Position);
+			data.Rotation = image.Rotation;
+			data.Asset = image.AssetId;
+			data.Width = image.Width;
+			data.Height = image.Height;
+			data.CropLeft = image.Crop.Left;
+			data.CropTop = image.Crop.Top;
+			data.CropRight = image.Bitmap.Width - image.Crop.Right;
+			data.CropBottom = image.Bitmap.Height - image.Crop.Bottom;
+			data.Opacity = image.Opacity;
+			data.CornerRadius = image.CornerRadius;
+			data.FlipX = image.FlipX;
+			data.FlipY = image.FlipY;
+			data.ShadowColor = ToData(image.ShadowColor);
+			data.ShadowBlur = image.ShadowBlur;
+			data.ShadowOffset = ToData(image.ShadowOffset);
+			data.TintColor = ToData(image.TintColor);
+			data.TintMode = image.TintMode.ToString();
+			data.BlendMode = image.BlendMode.ToString();
+			return data;
+		}
+
+		/// <summary>The asset id an image element's saved data points at, migrating the inline PNG of pre-asset files into the store.</summary>
+		private static string ResolveImageAssetId(Document document, ImageElement.ImageElementData image, string? name)
+		{
+			if (image.Asset is { } id)
+			{
+				if (!document.Assets.ContainsKey(id))
+					throw new JsonSerializationException("An image element references an asset the file does not contain.");
+				return id;
+			}
+
+			if (image.Png is { } png)
+			{
+				//Files saved before assets existed carry the image inline; it migrates into the store as its own asset.
+				var migrated = SKBitmap.Decode(Convert.FromBase64String(png));
+				if (migrated is null)
+					throw new JsonSerializationException("An image element could not be decoded.");
+				return document.AddAsset(migrated, name ?? "Image");
+			}
+
+			throw new JsonSerializationException("An image element carries no image.");
+		}
+
+		/// <summary>Restores the saved size, crop and styling onto a freshly constructed image element.</summary>
+		private static void RestoreImageProperties(ImageElement restored, ImageElement.ImageElementData image)
+		{
+			var bitmap = restored.Bitmap;
+			restored.Width = image.Width ?? bitmap.Width;
+			restored.Height = image.Height ?? bitmap.Height;
+			restored.Opacity = image.Opacity ?? 1f;
+			restored.CornerRadius = image.CornerRadius ?? 0f;
+			restored.FlipX = image.FlipX ?? false;
+			restored.FlipY = image.FlipY ?? false;
+			restored.ShadowColor = ToSKColor(image.ShadowColor, SKColor.Empty);
+			restored.ShadowBlur = image.ShadowBlur ?? 6f;
+			restored.ShadowOffset = image.ShadowOffset is { } imageShadowOffset ? ToSKPoint(imageShadowOffset) : new SKPoint(3f, 3f);
+			restored.TintColor = ToSKColor(image.TintColor, SKColor.Empty);
+			restored.TintMode = Enum.TryParse(image.TintMode, out SKBlendMode tintMode) ? tintMode : SKBlendMode.SrcIn;
+			restored.BlendMode = Enum.TryParse(image.BlendMode, out SKBlendMode imageBlendMode) ? imageBlendMode : SKBlendMode.SrcOver;
+			restored.Crop = SKRect.Create(image.CropLeft, image.CropTop,
+				bitmap.Width - image.CropLeft - image.CropRight, bitmap.Height - image.CropTop - image.CropBottom);
 		}
 
 		private static CanvasElement FromData(Document document, CanvasElement.ElementData data)
@@ -404,44 +462,23 @@ namespace WhatSchedule.Documents
 						};
 						break;
 					}
+				case NineSliceImageElement.NineSliceImageElementData nineSlice:
+					{
+						var restored = new NineSliceImageElement(document, ResolveImageAssetId(document, nineSlice, data.Name), ToSKPoint(position))
+						{
+							SliceLeft = nineSlice.SliceLeft,
+							SliceTop = nineSlice.SliceTop,
+							SliceRight = nineSlice.SliceRight,
+							SliceBottom = nineSlice.SliceBottom
+						};
+						RestoreImageProperties(restored, nineSlice);
+						element = restored;
+						break;
+					}
 				case ImageElement.ImageElementData image:
 					{
-						string assetId;
-						if (image.Asset is { } id)
-						{
-							if (!document.Assets.ContainsKey(id))
-								throw new JsonSerializationException("An image element references an asset the file does not contain.");
-							assetId = id;
-						}
-						else if (image.Png is { } png)
-						{
-							//Files saved before assets existed carry the image inline; it migrates into the store as its own asset.
-							var migrated = SKBitmap.Decode(Convert.FromBase64String(png));
-							if (migrated is null)
-								throw new JsonSerializationException("An image element could not be decoded.");
-							assetId = document.AddAsset(migrated, data.Name ?? "Image");
-						}
-						else
-							throw new JsonSerializationException("An image element carries no image.");
-
-						var bitmap = document.Assets[assetId].Bitmap;
-						var restored = new ImageElement(document, assetId, ToSKPoint(position))
-						{
-							Width = image.Width ?? bitmap.Width,
-							Height = image.Height ?? bitmap.Height,
-							Opacity = image.Opacity ?? 1f,
-							CornerRadius = image.CornerRadius ?? 0f,
-							FlipX = image.FlipX ?? false,
-							FlipY = image.FlipY ?? false,
-							ShadowColor = ToSKColor(image.ShadowColor, SKColor.Empty),
-							ShadowBlur = image.ShadowBlur ?? 6f,
-							ShadowOffset = image.ShadowOffset is { } imageShadowOffset ? ToSKPoint(imageShadowOffset) : new SKPoint(3f, 3f),
-							TintColor = ToSKColor(image.TintColor, SKColor.Empty),
-							TintMode = Enum.TryParse(image.TintMode, out SKBlendMode tintMode) ? tintMode : SKBlendMode.SrcIn,
-							BlendMode = Enum.TryParse(image.BlendMode, out SKBlendMode imageBlendMode) ? imageBlendMode : SKBlendMode.SrcOver
-						};
-						restored.Crop = SKRect.Create(image.CropLeft, image.CropTop,
-							bitmap.Width - image.CropLeft - image.CropRight, bitmap.Height - image.CropTop - image.CropBottom);
+						var restored = new ImageElement(document, ResolveImageAssetId(document, image, data.Name), ToSKPoint(position));
+						RestoreImageProperties(restored, image);
 						element = restored;
 						break;
 					}
@@ -530,6 +567,7 @@ namespace WhatSchedule.Documents
 				CanvasElement.ElementData data = kind switch
 				{
 					LabelElement.LabelElementData.KindName => new LabelElement.LabelElementData(),
+					NineSliceImageElement.NineSliceImageElementData.KindName => new NineSliceImageElement.NineSliceImageElementData(),
 					ImageElement.ImageElementData.KindName => new ImageElement.ImageElementData(),
 					GroupElement.GroupElementData.KindName => new GroupElement.GroupElementData(),
 					_ => throw new JsonSerializationException($"Unknown element kind '{kind}'.")

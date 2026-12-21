@@ -294,6 +294,8 @@ public partial class MainWindow : Window
 
 	private async void OnAddImageFromAssetClick(object? sender, EventArgs e) => await Canvas.Menus.AddImageFromAssetAsync(new SKPoint(0, 0));
 
+	private async void OnAddNineSliceImageClick(object? sender, EventArgs e) => await Canvas.Menus.AddNineSliceImageAsync(new SKPoint(0, 0));
+
 	//A Photoshop import replaces the whole project: the file's background layer becomes the document background, its size the document's size, and its layers the only elements.
 	private async void OnImportPsdClick(object? sender, EventArgs e)
 	{

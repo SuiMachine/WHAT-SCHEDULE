@@ -116,6 +116,7 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 								<NativeMenu>
 									<NativeMenuItem Header="Import new..." Click="OnAddImageClick" />
 									<NativeMenuItem Header="Select asset..." Click="OnAddImageFromAssetClick" />
+									<NativeMenuItem Header="9-slice image..." Click="OnAddNineSliceImageClick" />
 								</NativeMenu>
 							</NativeMenuItem.Menu>
 						</NativeMenuItem>

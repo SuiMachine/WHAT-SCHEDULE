@@ -22,6 +22,10 @@ public sealed class NineSliceImageElement : ImageElement
 	{
 	}
 
+	protected override SKPoint ClampPosition(SKPoint value) => new(
+		(float)Math.Round(value.X, MidpointRounding.AwayFromZero),
+		(float)Math.Round(value.Y, MidpointRounding.AwayFromZero));
+
 	public override string Kind => NineSliceImageElementData.KindName;
 
 	protected override void DrawContent(SKCanvas canvas, SKRect bounds, SKPaint paint)

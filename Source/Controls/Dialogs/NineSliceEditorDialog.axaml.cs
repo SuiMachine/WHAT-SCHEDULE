@@ -40,10 +40,11 @@ public partial class NineSliceEditorDialog : Window
 		TopInput.ValueChanged += (_, _) => OnInputChanged();
 		RightInput.ValueChanged += (_, _) => OnInputChanged();
 		BottomInput.ValueChanged += (_, _) => OnInputChanged();
+		ScaleInput.ValueChanged += (_, _) => OnInputChanged();
 
 		//Like the inspector's number editors: the value previews live while it changes and the whole
 		//edit run commits as a single undo entry when the box loses focus or Enter is pressed.
-		foreach (var input in new[] { LeftInput, TopInput, RightInput, BottomInput })
+		foreach (var input in new[] { LeftInput, TopInput, RightInput, BottomInput, ScaleInput })
 		{
 			input.LostFocus += (_, _) => CommitInputEdit();
 			input.KeyDown += (_, e) =>
@@ -57,7 +58,7 @@ public partial class NineSliceEditorDialog : Window
 		}
 
 		GridView.DragBegun += () => dragStartState = element?.CaptureState();
-		GridView.MarginsChanged += () => ApplyMargins(GridView.SliceLeft, GridView.SliceTop, GridView.SliceRight, GridView.SliceBottom, refreshInputs: true);
+		GridView.MarginsChanged += () => ApplyEdits(GridView.SliceLeft, GridView.SliceTop, GridView.SliceRight, GridView.SliceBottom, element?.ChunkScale ?? 1f, refreshInputs: true);
 		GridView.DragEnded += () =>
 		{
 			if (element is not null && dragStartState is { } before)
@@ -101,11 +102,10 @@ public partial class NineSliceEditorDialog : Window
 
 		SyncInputs();
 		BitmapSizeText.Text = string.Format(CultureInfo.InvariantCulture, "Bitmap: {0} × {1} px", bitmap.Width, bitmap.Height);
-		RefreshChunkInfo();
 		RefreshPreview();
 	}
 
-	/// <summary>Pushes the element's margins into the numeric inputs without starting an edit run.</summary>
+	/// <summary>Pushes the element's margins and chunk scale into the numeric inputs without starting an edit run.</summary>
 	private void SyncInputs()
 	{
 		if (element is null)
@@ -116,6 +116,7 @@ public partial class NineSliceEditorDialog : Window
 		TopInput.Value = (decimal)element.SliceTop;
 		RightInput.Value = (decimal)element.SliceRight;
 		BottomInput.Value = (decimal)element.SliceBottom;
+		ScaleInput.Value = (decimal)element.ChunkScale;
 		syncingInputs = false;
 	}
 
@@ -126,7 +127,8 @@ public partial class NineSliceEditorDialog : Window
 
 		editStartState ??= element.CaptureState();
 		//The inputs keep what the user typed while editing; a clamped value is shown when the edit run commits.
-		ApplyMargins((float)(LeftInput.Value ?? 0m), (float)(TopInput.Value ?? 0m), (float)(RightInput.Value ?? 0m), (float)(BottomInput.Value ?? 0m), refreshInputs: false);
+		ApplyEdits((float)(LeftInput.Value ?? 0m), (float)(TopInput.Value ?? 0m), (float)(RightInput.Value ?? 0m),
+			(float)(BottomInput.Value ?? 0m), (float)(ScaleInput.Value ?? 1m), refreshInputs: false);
 	}
 
 	/// <summary>Records the numeric edit run that just ended as one undo entry and shows the clamped values that actually landed.</summary>
@@ -138,9 +140,9 @@ public partial class NineSliceEditorDialog : Window
 		SyncInputs();
 	}
 
-	/// <summary>Applies the margins to the element, clamps them into the bitmap, and refreshes the views;
+	/// <summary>Applies the margins and chunk scale to the element, clamps them, and refreshes the views;
 	/// the numeric inputs are only refreshed when the change did not come from them.</summary>
-	private void ApplyMargins(float left, float top, float right, float bottom, bool refreshInputs)
+	private void ApplyEdits(float left, float top, float right, float bottom, float chunkScale, bool refreshInputs)
 	{
 		if (element is null)
 			return;
@@ -150,12 +152,12 @@ public partial class NineSliceEditorDialog : Window
 		element.SliceTop = clampedTop;
 		element.SliceRight = clampedRight;
 		element.SliceBottom = clampedBottom;
+		element.ChunkScale = Math.Clamp(chunkScale, NineSliceImageElement.MinChunkScale, NineSliceImageElement.MaxChunkScale);
 		element.Document?.RaiseChanged();
 
 		GridView.SetMargins(clampedLeft, clampedTop, clampedRight, clampedBottom);
 		if (refreshInputs)
 			SyncInputs();
-		RefreshChunkInfo();
 		RefreshPreview();
 	}
 
@@ -171,20 +173,6 @@ public partial class NineSliceEditorDialog : Window
 		top = Math.Clamp(top, 0f, Math.Max(0f, bitmap.Height - 1f));
 		bottom = Math.Clamp(bottom, 0f, Math.Max(0f, bitmap.Height - top - 1f));
 		return (left, top, right, bottom);
-	}
-
-	/// <summary>Describes how the bitmap splits into chunks at the current margins.</summary>
-	private void RefreshChunkInfo()
-	{
-		var bitmap = Bitmap;
-		if (element is null || bitmap is null)
-			return;
-
-		var centerWidth = bitmap.Width - element.SliceLeft - element.SliceRight;
-		var centerHeight = bitmap.Height - element.SliceTop - element.SliceBottom;
-		ChunkInfoText.Text = string.Format(CultureInfo.InvariantCulture,
-			"Corners (fixed): {0}×{1} / {2}×{1} / {0}×{3} / {2}×{3} px\nCenter (stretches both ways): {4}×{5} px",
-			element.SliceLeft, element.SliceTop, element.SliceRight, element.SliceBottom, centerWidth, centerHeight);
 	}
 
 	/// <summary>Renders the 9-slice result into the element's box aspect and shows it in the preview.</summary>
@@ -213,7 +201,7 @@ public partial class NineSliceEditorDialog : Window
 			surface.Canvas.Clear(SKColors.Transparent);
 			using var paint = new SKPaint { IsAntialias = true };
 			//The same slicing routine the canvas render uses, so the preview cannot drift from it.
-			NineSliceImageElement.DrawSliced(surface.Canvas, bitmap, left, top, right, bottom, new SKRect(0, 0, width, height), paint);
+			NineSliceImageElement.DrawSliced(surface.Canvas, bitmap, left, top, right, bottom, element.ChunkScale, new SKRect(0, 0, width, height), paint);
 		}
 
 		preview = rendered;

@@ -320,7 +320,7 @@ namespace WhatSchedule.Documents
 			return data;
 		}
 
-		/// <summary>Saves a 9-slice image: everything a plain image keeps, plus its four slice margins.</summary>
+		/// <summary>Saves a 9-slice image: everything a plain image keeps, plus its four slice margins and chunk scale.</summary>
 		private static NineSliceImageElement.NineSliceImageElementData FillNineSliceData(NineSliceImageElement nineSlice)
 		{
 			var data = FillImageData(new NineSliceImageElement.NineSliceImageElementData(), nineSlice);
@@ -328,6 +328,7 @@ namespace WhatSchedule.Documents
 			data.SliceTop = nineSlice.SliceTop;
 			data.SliceRight = nineSlice.SliceRight;
 			data.SliceBottom = nineSlice.SliceBottom;
+			data.ChunkScale = nineSlice.ChunkScale;
 			return data;
 		}
 
@@ -469,7 +470,8 @@ namespace WhatSchedule.Documents
 							SliceLeft = nineSlice.SliceLeft,
 							SliceTop = nineSlice.SliceTop,
 							SliceRight = nineSlice.SliceRight,
-							SliceBottom = nineSlice.SliceBottom
+							SliceBottom = nineSlice.SliceBottom,
+							ChunkScale = Math.Clamp(nineSlice.ChunkScale, NineSliceImageElement.MinChunkScale, NineSliceImageElement.MaxChunkScale)
 						};
 						RestoreImageProperties(restored, nineSlice);
 						element = restored;

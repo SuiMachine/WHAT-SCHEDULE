@@ -12,7 +12,8 @@
         mc:Ignorable="d" d:DesignWidth="780" d:DesignHeight="500"
         x:Class="WhatSchedule.Controls.Dialogs.NineSliceEditorDialog"
         Title="9-Slice Editor"
-        Width="780" Height="500"
+        Width="780" Height="506"
+		MinWidth="700" MinHeight="506"
         CanResize="True"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
@@ -26,7 +27,7 @@
 		<StackPanel Grid.Row="0" Grid.Column="1" Spacing="6">
 			<TextBlock Text="Slice margins (bitmap pixels)" FontSize="12" FontWeight="Bold"
 					   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
-			<Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto,Auto">
+			<Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
 				<TextBlock Grid.Row="0" Grid.Column="0" Text="Left" VerticalAlignment="Center" FontSize="12"
 						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 				<NumericUpDown x:Name="LeftInput" Grid.Row="0" Grid.Column="1" Minimum="0" Increment="1" Margin="0,2" />
@@ -39,10 +40,11 @@
 				<TextBlock Grid.Row="3" Grid.Column="0" Text="Bottom" VerticalAlignment="Center" FontSize="12"
 						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 				<NumericUpDown x:Name="BottomInput" Grid.Row="3" Grid.Column="1" Minimum="0" Increment="1" Margin="0,2" />
+				<TextBlock Grid.Row="4" Grid.Column="0" Text="Chunk scale" VerticalAlignment="Center" FontSize="12"
+						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
+				<NumericUpDown x:Name="ScaleInput" Grid.Row="4" Grid.Column="1" Minimum="0.1" Maximum="10" Increment="0.05" Margin="0,2" />
 			</Grid>
 			<TextBlock x:Name="BitmapSizeText" FontSize="11" TextWrapping="Wrap"
-					   Foreground="{x:Static app:ThemeDefinition.RulerTick}" />
-			<TextBlock x:Name="ChunkInfoText" FontSize="11" TextWrapping="Wrap"
 					   Foreground="{x:Static app:ThemeDefinition.RulerTick}" />
 			<TextBlock Text="Stretched preview" FontSize="12" FontWeight="Bold" Margin="0,6,0,0"
 					   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
@@ -51,9 +53,6 @@
 					BorderBrush="{x:Static app:ThemeDefinition.Border}" BorderThickness="1" CornerRadius="4" Padding="8">
 				<Image x:Name="StretchPreview" Stretch="Uniform" />
 			</Border>
-			<TextBlock Text="The corners keep their size; the edges stretch along one axis and the center along both."
-					   FontSize="11" TextWrapping="Wrap"
-					   Foreground="{x:Static app:ThemeDefinition.RulerTick}" />
 		</StackPanel>
 		<StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8"
 					Margin="0,12,0,0" HorizontalAlignment="Right">

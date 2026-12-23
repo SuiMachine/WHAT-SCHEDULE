@@ -41,8 +41,6 @@ namespace WhatSchedule.Controls.Dialogs
 
 		private static string Label(KeyBind.KeyAction action) => action switch
 		{
-			KeyBind.KeyAction.Selection => "Selection tool",
-			KeyBind.KeyAction.Anchor => "Anchor tool",
 			KeyBind.KeyAction.Undo => "Undo",
 			KeyBind.KeyAction.Redo => "Redo",
 			_ => action.ToString(),

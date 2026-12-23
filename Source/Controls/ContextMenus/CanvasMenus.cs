@@ -21,6 +21,7 @@ internal sealed class CanvasMenus
 	private readonly MenuItem bringForwardItem;
 	private readonly MenuItem sendBackwardItem;
 	private readonly MenuItem replaceImageItem;
+	private readonly MenuItem editNineSliceItem;
 	private readonly MenuItem lockItem;
 	private SKPoint contextMenuPosition;
 
@@ -39,6 +40,13 @@ internal sealed class CanvasMenus
 		{
 			if (canvas.Selection.SelectedElement is ImageElement image)
 				await ReplaceImageAsync(image);
+		};
+
+		editNineSliceItem = new MenuItem { Header = "Edit 9-slice..." };
+		editNineSliceItem.Click += async (_, _) =>
+		{
+			if (canvas.Selection.SelectedElement is NineSliceImageElement nineSlice)
+				await EditNineSliceAsync(nineSlice);
 		};
 
 		lockItem = new MenuItem { Header = "Lock", ToggleType = MenuItemToggleType.CheckBox };
@@ -102,6 +110,7 @@ internal sealed class CanvasMenus
 		bringForwardItem.IsEnabled = index >= 0 && index < elements!.Count - 1;
 		sendBackwardItem.IsEnabled = index > 0;
 		replaceImageItem.IsVisible = selected is ImageElement;
+		editNineSliceItem.IsVisible = selected is NineSliceImageElement;
 
 		//The lock acts on the selected element, so it is checked to it and disabled without one.
 		lockItem.IsChecked = selected is { IsLocked: true };
@@ -151,21 +160,22 @@ internal sealed class CanvasMenus
 		var addLabel = new MenuItem { Header = "Add Label..." };
 		addLabel.Click += async (_, _) => await AddLabelAsync(contextMenuPosition);
 
-		//The two image creation paths sit under one parent so the menu stays short; both open a dialog.
+		//The image creation paths sit under one parent so the menu stays short; each opens a dialog.
 		var createImage = new MenuItem { Header = "Create image" };
 
-		var addImageImport = new MenuItem { Header = "Import new..." };
-		addImageImport.Click += async (_, _) => await AddImageAsync(contextMenuPosition);
-
-		var addImageAsset = new MenuItem { Header = "Select asset..." };
+		var addImageAsset = new MenuItem { Header = "Create an image..." };
 		addImageAsset.Click += async (_, _) => await AddImageFromAssetAsync(contextMenuPosition);
 
-		createImage.Items.Add(addImageImport);
+		var addNineSliceImage = new MenuItem { Header = "Create a 9-slice image..." };
+		addNineSliceImage.Click += async (_, _) => await AddNineSliceImageAsync(contextMenuPosition);
+
 		createImage.Items.Add(addImageAsset);
+		createImage.Items.Add(addNineSliceImage);
 
 		menu.Items.Add(addLabel);
 		menu.Items.Add(createImage);
 		menu.Items.Add(replaceImageItem);
+		menu.Items.Add(editNineSliceItem);
 		menu.Items.Add(new Separator());
 		menu.Items.Add(bringForwardItem);
 		menu.Items.Add(sendBackwardItem);
@@ -201,34 +211,6 @@ internal sealed class CanvasMenus
 		canvas.InvalidateVisual();
 	}
 
-	public async Task AddImageAsync(SKPoint position)
-	{
-		var document = canvas.Document;
-		if (document is null || document.Width <= 0 || document.Height <= 0)
-			return;
-
-		var topLevel = TopLevel.GetTopLevel(canvas);
-		if (topLevel is null)
-			return;
-
-		var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-		{
-			Title = "Add image",
-			AllowMultiple = false,
-			FileTypeFilter = [FilePickerFileTypes.ImageAll],
-		});
-		if (files.Count != 1)
-			return;
-
-		await using var stream = await files[0].OpenReadAsync();
-		var bitmap = SKBitmap.Decode(stream);
-		if (bitmap is null)
-			return;
-
-		var assetId = document.AddAsset(bitmap, files[0].Name);
-		document.Add(new ImageElement(document, assetId, position), true);
-	}
-
 	/// <summary>Adds an image element at <paramref name="position"/> drawing an asset the user picks from the document's existing assets.</summary>
 	public async Task AddImageFromAssetAsync(SKPoint position)
 	{
@@ -246,6 +228,40 @@ internal sealed class CanvasMenus
 		document.Add(new ImageElement(document, assetId, position), true);
 	}
 
+	/// <summary>Adds a 9-slice image element at <paramref name="position"/> drawing an asset the user picks; its slice margins start at zero.</summary>
+	public async Task AddNineSliceImageAsync(SKPoint position)
+	{
+		var document = canvas.Document;
+		if (document is null || document.Width <= 0 || document.Height <= 0)
+			return;
+
+		if (TopLevel.GetTopLevel(canvas) is not Window window)
+			return;
+
+		var assetId = await AssetsManagerDialog.PickAssetAsync(window, document);
+		if (assetId is null)
+			return;
+
+		//The fresh element's margins are all zero, so the editor opens right away to set the slices.
+		var element = new NineSliceImageElement(document, assetId, position);
+		document.Add(element, true);
+		canvas.Selection.SelectedElement = element;
+		await EditNineSliceAsync(element);
+	}
+
+	/// <summary>Opens the 9-slice editor for <paramref name="element"/>; its margins apply to the element live while the window is open.</summary>
+	public async Task EditNineSliceAsync(NineSliceImageElement element)
+	{
+		var document = canvas.Document;
+		if (document is null || !document.ContainsElement(element))
+			return;
+
+		if (TopLevel.GetTopLevel(canvas) is not Window window)
+			return;
+
+		await NineSliceEditorDialog.ShowAsync(window, element);
+	}
+
 	public async Task ReplaceImageAsync(ImageElement element)
 	{
 		var document = canvas.Document;
@@ -259,8 +275,9 @@ internal sealed class CanvasMenus
 		if (assetId is null || assetId == element.AssetId)
 			return;
 
+		//A 9-slice image always slices its whole bitmap, so replacing its asset never crops it and needs no warning.
 		var fit = element.MeasureBitmapFit(document.Assets[assetId].Bitmap);
-		if (fit != BitmapFit.Same)
+		if (fit != BitmapFit.Same && element is not NineSliceImageElement)
 		{
 			var relation = fit == BitmapFit.Taller ? "taller than" : "wider than";
 			var cropped = fit == BitmapFit.Taller ? "from the top and bottom" : "from the left and right sides";

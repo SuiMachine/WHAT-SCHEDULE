@@ -11,8 +11,6 @@ internal sealed class KeyBind
 {
 	internal enum KeyAction
 	{
-		Selection,
-		Anchor,
 		Undo,
 		Redo,
 	}

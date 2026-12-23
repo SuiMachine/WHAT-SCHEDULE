@@ -31,7 +31,7 @@ public interface IInspectorBuilder
 	/// <summary>A numeric editor with spin buttons that previews the value live while it changes and
 	/// commits a whole edit run as a single undo entry; invalid input is discarded, and the value is
 	/// clamped to <paramref name="minimum"/> and <paramref name="maximum"/> when they are given.</summary>
-	void AddNumber(string header, Func<float> getter, Action<float> setter, float? minimum = null, float? maximum = null);
+	void AddNumber(string header, Func<float> getter, Action<float> setter, float? minimum = null, float? maximum = null, float stepSize = 1f);
 
 	/// <summary>A switch that commits as soon as the user toggles it.</summary>
 	void AddToggle(string header, Func<bool> getter, Action<bool> setter);
@@ -46,6 +46,10 @@ public interface IInspectorBuilder
 	/// <summary>Adds a button that replaces the selected image element's bitmap with a picked file, keeping
 	/// the element's box on the canvas and cropping the replacement to fill it when its aspect ratio differs.</summary>
 	void AddImageReplaceButton();
+
+	/// <summary>Adds a button that opens the 9-slice editor for the selected 9-slice image element, where its
+	/// slice margins are set on the bitmap's 3x3 grid and previewed stretched.</summary>
+	void AddNineSliceEditorButton();
 
 	/// <summary>Adds the group's vector mask editor: a button that enters the canvas's mask editing mode
 	/// (creating a mask covering the group's content when it has none) and turns into the one that leaves it, plus a button that removes the mask.</summary>

@@ -81,6 +81,11 @@ public partial class AssetsManagerDialog : Window
 		PickButton.Click += (_, _) => PickSelected();
 		CloseButton.Click += (_, _) => Close();
 		AssetList.SelectionChanged += (_, _) => OnSelectionChanged();
+
+		//Image files dragged from elsewhere land in the manager as new assets, the same way the Import button adds them.
+		DragDrop.SetAllowDrop(this, true);
+		AddHandler(DragDrop.DragOverEvent, OnDragOver, RoutingStrategies.Bubble);
+		AddHandler(DragDrop.DropEvent, OnFileDrop, RoutingStrategies.Bubble);
 		AssetList.DoubleTapped += (_, _) =>
 		{
 			if (pickMode)
@@ -290,6 +295,15 @@ public partial class AssetsManagerDialog : Window
 			FileTypeFilter = [FilePickerFileTypes.ImageAll],
 		});
 
+		await ImportFilesAsync(files);
+	}
+
+	/// <summary>
+	/// Decodes every file as an image and adds it as an asset; the last successful import stays selected.
+	/// A file that is no image or cannot be read is skipped, so one bad file does not stop the rest.
+	/// </summary>
+	private async Task ImportFilesAsync(IReadOnlyList<IStorageFile> files)
+	{
 		string? lastId = null;
 		foreach (var file in files)
 		{
@@ -319,6 +333,29 @@ public partial class AssetsManagerDialog : Window
 
 		RefreshRows();
 		SelectAsset(lastId);
+	}
+
+	/// <summary>Accepts a drag hovering over the dialog while it drags files; the copy effect tells the source the drop will import them.</summary>
+	private void OnDragOver(object? sender, DragEventArgs e)
+	{
+		e.DragEffects = e.DataTransfer.Formats.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+		e.Handled = true;
+	}
+
+	/// <summary>Imports the image files dropped onto the dialog as new assets, the same way the Import button does.</summary>
+	private async void OnFileDrop(object? sender, DragEventArgs e)
+	{
+		e.Handled = true;
+
+		//The dragged items are read before the first await, so the drag's payload cannot be disposed mid-loop.
+		var files = new List<IStorageFile>();
+		foreach (var item in e.DataTransfer.Items)
+		{
+			if (item.TryGetFile() is IStorageFile file)
+				files.Add(file);
+		}
+
+		await ImportFilesAsync(files);
 	}
 
 	private void OnDuplicateClick(object? sender, RoutedEventArgs e)

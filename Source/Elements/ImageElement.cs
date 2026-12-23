@@ -26,7 +26,7 @@ namespace WhatSchedule.Elements
 		Wider,
 	}
 
-	public sealed class ImageElement : CanvasElement
+	public class ImageElement : CanvasElement
 	{
 		private static readonly SKPaint BitmapPaint = new()
 		{
@@ -256,13 +256,13 @@ namespace WhatSchedule.Elements
 
 			BitmapPaint.BlendMode = BlendMode;
 			BitmapPaint.Color = SKColors.White.WithAlpha((byte)Math.Round(Math.Clamp(Opacity, 0f, 1f) * 255));
-			canvas.DrawBitmap(Bitmap, Crop, bounds, BitmapPaint);
+			DrawContent(canvas, bounds, BitmapPaint);
 
 			if (TintColor.Alpha > 0)
 			{
 				BitmapPaint.BlendMode = TintMode;
 				BitmapPaint.Color = TintColor;
-				canvas.DrawBitmap(Bitmap, Crop, bounds, BitmapPaint);
+				DrawContent(canvas, bounds, BitmapPaint);
 				BitmapPaint.BlendMode = SKBlendMode.SrcOver;
 			}
 
@@ -270,6 +270,11 @@ namespace WhatSchedule.Elements
 				canvas.Restore();
 
 			canvas.RestoreToCount(count);
+		}
+
+		protected virtual void DrawContent(SKCanvas canvas, SKRect bounds, SKPaint paint)
+		{
+			canvas.DrawBitmap(Bitmap, Crop, bounds, paint);
 		}
 
 		/// <summary>Tolerance within which a bitmap's aspect ratio still counts as matching the box, so a near-match swaps in uncropped instead of cropping fractions of a pixel.</summary>
@@ -310,7 +315,7 @@ namespace WhatSchedule.Elements
 		}
 
 		/// <summary>Points the element at a different asset, keeping its box, rotation and styling: the new bitmap fills the box, center-cropping its surplus axis when its aspect ratio does not match the box. Record the change through <see cref="Document.RecordStateChange"/> so it undoes.</summary>
-		internal void RetargetAsset(string assetId)
+		internal virtual void RetargetAsset(string assetId)
 		{
 			AssetId = assetId;
 			Crop = FitBoxCrop(Bitmap);
@@ -380,9 +385,24 @@ namespace WhatSchedule.Elements
 
 		public override void BuildInspectorRows(IInspectorBuilder builder)
 		{
+			BuildImageRows(builder);
+			BuildSizeRows(builder);
+			BuildCropRows(builder);
+			BuildAppearanceRows(builder);
+			BuildShadowRows(builder);
+			BuildTintRows(builder);
+		}
+
+		/// <summary>The "Image" section: the button that replaces the element's bitmap with another asset.</summary>
+		protected virtual void BuildImageRows(IInspectorBuilder builder)
+		{
 			builder.AddSection("Image");
 			builder.AddImageReplaceButton();
+		}
 
+		/// <summary>The "Size" section: the box's width and height plus the aspect ratio helpers.</summary>
+		protected virtual void BuildSizeRows(IInspectorBuilder builder)
+		{
 			builder.AddSection("Size");
 			builder.AddNumber("Width", () => Width, value => Width = (float)Math.Max(ThemeDefinition.MinElementSize, value));
 			builder.AddNumber("Height", () => Height, value => Height = (float)Math.Max(ThemeDefinition.MinElementSize, value));
@@ -406,7 +426,11 @@ namespace WhatSchedule.Elements
 				Height = (float)Math.Max(ThemeDefinition.MinElementSize, Width / original);
 			});
 			builder.AddRow(string.Empty, reset);
+		}
 
+		/// <summary>The "Crop" section: how many bitmap pixels each edge trims off; subclasses that draw the bitmap whole skip it.</summary>
+		protected virtual void BuildCropRows(IInspectorBuilder builder)
+		{
 			builder.AddSection("Crop");
 			//Each number is how many bitmap pixels are trimmed off that edge; the opposite edge stays fixed, so editing one side can only ever cut that side.
 			//Applying a crop also resizes the element to the new crop at the drawn scale and shifts it by the edges that moved,
@@ -445,20 +469,32 @@ namespace WhatSchedule.Elements
 			var resetCrop = new Button { Content = "Reset Crop", HorizontalAlignment = HorizontalAlignment.Stretch };
 			resetCrop.Click += (_, _) => builder.Apply("Reset Crop", () => ApplyCrop(new SKRect(0, 0, Bitmap.Width, Bitmap.Height)));
 			builder.AddRow(string.Empty, resetCrop);
+		}
 
+		/// <summary>The "Appearance" section: blend mode, opacity, corner radius and flips.</summary>
+		protected virtual void BuildAppearanceRows(IInspectorBuilder builder)
+		{
 			builder.AddSection("Appearance");
 			builder.AddComboBox("Blend Mode", BlendModes, () => BlendMode.ToString(), value => BlendMode = Enum.Parse<SKBlendMode>(value));
 			builder.AddSlider("Opacity %", 0, 100, () => Opacity * 100f, value => Opacity = (float)Math.Clamp(value, 0, 100) / 100f);
 			builder.AddNumber("Corner Radius", () => CornerRadius, value => CornerRadius = Math.Max(0, value));
 			builder.AddToggle("Flip Horizontal", () => FlipX, value => FlipX = value);
 			builder.AddToggle("Flip Vertical", () => FlipY, value => FlipY = value);
+		}
 
+		/// <summary>The "Drop Shadow" section: the shadow's color, blur and offset.</summary>
+		protected virtual void BuildShadowRows(IInspectorBuilder builder)
+		{
 			builder.AddSection("Drop Shadow");
 			builder.AddColor("Color", () => ShadowColor, value => ShadowColor = value);
 			builder.AddNumber("Blur", () => ShadowBlur, value => ShadowBlur = Math.Max(0, value));
 			builder.AddNumber("Offset X", () => ShadowOffset.X, value => ShadowOffset = new SKPoint(value, ShadowOffset.Y));
 			builder.AddNumber("Offset Y", () => ShadowOffset.Y, value => ShadowOffset = new SKPoint(ShadowOffset.X, value));
+		}
 
+		/// <summary>The "Tint" section: the tint color and how it combines with the image.</summary>
+		protected virtual void BuildTintRows(IInspectorBuilder builder)
+		{
 			builder.AddSection("Tint");
 			builder.AddColor("Color", () => TintColor, value => TintColor = value);
 
@@ -469,7 +505,7 @@ namespace WhatSchedule.Elements
 
 		public sealed record ImageElementState(SKPoint Position, float Rotation, float Width, float Height, SKRect Crop, float Opacity, float CornerRadius, bool FlipX, bool FlipY, SKColor ShadowColor, float ShadowBlur, SKPoint ShadowOffset, SKColor TintColor, SKBlendMode TintMode, SKBlendMode BlendMode, SKPoint? Anchor, string AssetId) : ElementState;
 
-		public sealed class ImageElementData : ElementData
+		public class ImageElementData : ElementData
 		{
 			public const string KindName = "Image";
 

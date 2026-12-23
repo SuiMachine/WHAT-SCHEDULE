@@ -20,8 +20,16 @@ public abstract class CanvasElement
 	/// <summary>The document the element sits in, so it can resolve variable references while rendered; null until the element is inserted into one.</summary>
 	public Document? Document { get; internal set; }
 
+	private SKPoint position;
+
 	/// <summary>The position of the element's top-left corner in the parent's content space, before rotation; document space at the root.</summary>
-	public SKPoint Position { get; set; }
+	public SKPoint Position
+	{
+		get => position;
+		set => position = ClampPosition(value);
+	}
+
+	protected virtual SKPoint ClampPosition(SKPoint value) => value;
 
 	/// <summary>Local rotation of the element, duh! In degrees, clockwise, around the rotation pivot.</summary>
 	public float Rotation { get; set; }

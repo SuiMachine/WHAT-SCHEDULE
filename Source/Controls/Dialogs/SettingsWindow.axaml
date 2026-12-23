@@ -20,7 +20,7 @@
 			<Setter Property="MinWidth" Value="84" />
 			<Setter Property="HorizontalContentAlignment" Value="Center" />
 		</Style>
-		<!--The row waiting for its new keys lights its button, the way the top bar lights the tool in use.-->
+		<!--The row waiting for its new keys lights its button.-->
 		<Style Selector="Button.rebind.capturing">
 			<Setter Property="BorderBrush" Value="{x:Static app:ThemeDefinition.Selection}" />
 		</Style>

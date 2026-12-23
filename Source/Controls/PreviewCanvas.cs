@@ -82,26 +82,6 @@ public class PreviewCanvas : Control, IDisposable
 
 	private IPointerDrag? activeDrag;
 
-	public bool IsAnchorMode
-	{
-		get => isAnchorMode;
-		set
-		{
-			if (isAnchorMode == value)
-				return;
-
-			isAnchorMode = value;
-			//The two modes own the canvas one at a time, so a mask edit session settles as its own undo entry.
-			if (value)
-				EndMaskEdit();
-			Selection.ShowCropBounds = false;
-			Cursor = Cursor.Default;
-			InvalidateVisual();
-		}
-	}
-
-	private bool isAnchorMode;
-
 	/// <summary>The element nudged with the arrow keys and its state when the nudging began, so a whole key hold records as one undo entry.</summary>
 	private (CanvasElement Element, CanvasElement.ElementState Start)? arrowNudge;
 
@@ -709,9 +689,9 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 
 		activeDrag = drag;
-		//The anchor mode has no crop to preview, so Control never shows what the crop hides there; a 9-slice image is drawn whole, so it never crops either.
-		Selection.ShowCropBounds = !isAnchorMode && (drag is ElementCropDrag ||
-			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement and not NineSliceImageElement));
+		//A 9-slice image is drawn whole, so it never crops; Control shows what the crop hides on other images.
+		Selection.ShowCropBounds = drag is ElementCropDrag ||
+			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement and not NineSliceImageElement);
 		e.Pointer.Capture(this);
 		Cursor = drag.Cursor;
 		InvalidateVisual();
@@ -766,8 +746,9 @@ public class PreviewCanvas : Control, IDisposable
 				return new PanDrag(this, position);
 			}
 
-			if (isAnchorMode)
-				return BeginAnchorDrag(position, clickCount);
+			//Grabbing the anchor marker of the selected element moves the point it rotates around.
+			if (Selection.SelectedElement is not null && Selection.HitTestAnchor(position, imageRect, Viewport.Scale))
+				return new AnchorDrag(this, Selection.SelectedElement);
 
 			if (Selection.SelectedElement is not null && Selection.HitTestRotateHandle(position, imageRect, Viewport.Scale))
 				return new ElementRotateDrag(this, position);
@@ -793,35 +774,6 @@ public class PreviewCanvas : Control, IDisposable
 				//the pointer: pressing it pans the view instead. Unlock it in the hierarchy's row menu.
 				return target.IsLocked ? new PanDrag(this, position) : new ElementMoveDrag(this, target, position);
 			}
-		}
-
-		if (Selection.SelectedElement is not null)
-		{
-			Selection.SelectedElement = null;
-			InvalidateVisual();
-		}
-
-		return new PanDrag(this, position);
-	}
-
-	/// <summary>
-	/// The anchor mode's press: guides still come off the ruler and still drag, a press on an element selects it —
-	/// with the same group handling as the normal mode — and drags where it rotates around, and anything else pans.
-	/// </summary>
-	private IPointerDrag BeginAnchorDrag(Point position, int clickCount)
-	{
-		var document = Document!;
-		var imageRect = GetImageRect(document);
-
-		var guide = GuideLayer.CreateFromRuler(position, document, imageRect, Viewport.Scale) ?? GuideLayer.HitTest(position, document, imageRect, Viewport.Scale);
-		if (guide is not null)
-			return new GuideDrag(this, guide);
-
-		if (HitTestElement(position) is { } hit)
-		{
-			var target = ResolveSelection(hit, clickCount >= 2);
-			Selection.SelectedElement = target;
-			return new AnchorDrag(this, target);
 		}
 
 		if (Selection.SelectedElement is not null)
@@ -886,7 +838,7 @@ public class PreviewCanvas : Control, IDisposable
 		if (activeDrag is null)
 		{
 			var showCrop = Selection.ShowCropBounds;
-			Selection.ShowCropBounds = !isAnchorMode && e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
+			Selection.ShowCropBounds = e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
 			if (Selection.ShowCropBounds != showCrop)
 				InvalidateVisual();
 
@@ -918,7 +870,7 @@ public class PreviewCanvas : Control, IDisposable
 			pointer.Capture(null);
 		}
 
-		var showCrop = !isAnchorMode && modifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
+		var showCrop = modifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement;
 		if (Selection.ShowCropBounds != showCrop)
 		{
 			Selection.ShowCropBounds = showCrop;
@@ -982,18 +934,9 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 		}
 
-		if (isAnchorMode)
-		{
-			//The anchor mode places the anchor of the element under the pointer; guides stay draggable in it.
-			if (GuideLayer.HitTest(position, document, imageRect, Viewport.Scale) is { } hoveredGuide)
-				Cursor = hoveredGuide.IsHorizontal ? CanvasCursors.HorizontalGuide : CanvasCursors.VerticalGuide;
-			else
-				Cursor = HitTestElement(position) is not null ? CanvasCursors.Anchor : Cursor.Default;
-
-			return;
-		}
-
-		if (Selection.SelectedElement is not null && Selection.HitTestRotateHandle(position, imageRect, Viewport.Scale))
+		if (Selection.SelectedElement is not null && Selection.HitTestAnchor(position, imageRect, Viewport.Scale))
+			Cursor = CanvasCursors.Anchor;
+		else if (Selection.SelectedElement is not null && Selection.HitTestRotateHandle(position, imageRect, Viewport.Scale))
 			Cursor = CanvasCursors.Rotate;
 		else if (Selection.SelectedElement is not null && Selection.HitTestHandle(position, imageRect, Viewport.Scale) is { } corner)
 			Cursor = CanvasCursors.ForCorner(corner);
@@ -1089,7 +1032,7 @@ public class PreviewCanvas : Control, IDisposable
 		if (MaskEditGroup is { } editing)
 			MaskLayer.Draw(context, editing, imageRect, Viewport.Scale);
 		else
-			Selection.Draw(context, imageRect, Viewport.Scale, !isAnchorMode);
+			Selection.Draw(context, imageRect, Viewport.Scale, true);
 		GuideLayer.Draw(context, ContentRect, imageRect, Viewport.Scale, document);
 		Rulers.Draw(context, bounds, imageRect, new Size(document.Width, document.Height), Viewport.Scale);
 		RulerRenderer.DrawBorders(context, bounds);

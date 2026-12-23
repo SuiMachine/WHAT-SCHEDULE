@@ -52,19 +52,6 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 		<Style Selector="Window[WindowState=Maximized] Path#MaximizeGlyph">
 			<Setter Property="Data" Value="M0.5,0.5 L6.5,0.5 L6.5,6.5 L0.5,6.5 Z M3.5,3.5 L9.5,3.5 L9.5,9.5 L3.5,9.5 Z" />
 		</Style>
-		<!--The two canvas tools share a look; the one of the mode the canvas is in stays lit, so the mode is visible at a glance.-->
-		<Style Selector="Button.modeButton">
-			<Setter Property="Width" Value="28" />
-			<Setter Property="Height" Value="24" />
-			<Setter Property="Padding" Value="0" />
-			<Setter Property="Background" Value="Transparent" />
-			<Setter Property="BorderThickness" Value="1" />
-			<Setter Property="BorderBrush" Value="Transparent" />
-		</Style>
-		<Style Selector="Button.modeButton.active">
-			<Setter Property="Background" Value="#33FFFFFF" />
-			<Setter Property="BorderBrush" Value="{x:Static app:ThemeDefinition.Selection}" />
-		</Style>
 	</Window.Styles>
 
 	<Window.KeyBindings>
@@ -170,14 +157,6 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 		<!--The activity filter sits at the end of the menu bar, because a native menu cannot hold controls.-->
 		<DockPanel DockPanel.Dock="Top">
 			<StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-				<Button x:Name="SelectModeButton" Classes="modeButton" Margin="0,0,4,0" VerticalAlignment="Center"
-						Click="OnSelectModeClick" ToolTip.Tip="Select: move, scale, rotate and crop elements">
-					<Rectangle Width="14" Height="14" Fill="White" />
-				</Button>
-				<Button x:Name="AnchorModeButton" Classes="modeButton" VerticalAlignment="Center"
-						Click="OnAnchorModeClick" ToolTip.Tip="Anchor: place where the selected element rotates around">
-					<Rectangle Width="14" Height="14" Fill="Red" />
-				</Button>
 				<TextBlock Text="Display filter:" Margin="12,0,6,0" VerticalAlignment="Center" FontSize="12"
 						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 				<ComboBox x:Name="TagFilter" Margin="0,2,12,2" VerticalAlignment="Center"

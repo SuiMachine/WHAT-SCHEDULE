@@ -69,6 +69,19 @@ internal sealed class SelectionLayer
 		return null;
 	}
 
+	/// <summary>Whether <paramref name="position"/> is over the anchor marker of the selected element.</summary>
+	public bool HitTestAnchor(Point position, Rect imageRect, double scale)
+	{
+		var element = SelectedElement;
+		if (element is null || element.IsLocked)
+			return false;
+
+		var screen = ToScreen(element.DocumentPivot, imageRect, scale);
+		var radius = ThemeDefinition.AnchorMarkerRadius + ThemeDefinition.AnchorMarkerGap + ThemeDefinition.HandleHitRadius;
+		return Math.Abs(position.X - screen.X) <= radius &&
+			Math.Abs(position.Y - screen.Y) <= radius;
+	}
+
 	/// <summary>Whether <paramref name="position"/> is over the rotation handle floating above the selection.</summary>
 	public bool HitTestRotateHandle(Point position, Rect imageRect, double scale)
 	{
@@ -222,7 +235,7 @@ internal sealed class SelectionLayer
 			context.DrawGeometry(null, ThemeDefinition.CropBoundsPen, maskBounds);
 		}
 
-		//The anchor marker is drawn in every mode, since it shows what the element rotates around; the anchor mode drags it.
+		//The anchor marker shows what the element rotates around; grabbing it drags the anchor.
 		var anchor = ToScreen(element.DocumentPivot, imageRect, scale);
 		var radius = ThemeDefinition.AnchorMarkerRadius;
 		var arm = radius + ThemeDefinition.AnchorMarkerGap;

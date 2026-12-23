@@ -29,8 +29,6 @@ public partial class MainWindow : Window
 		keyBinds = KeyBinds.Load();
 		Inspector.Bind(Canvas);
 		Hierarchy.Bind(Canvas);
-		//The canvas starts in the select tool, so its button is the lit one.
-		SetCanvasTool(anchorMode: false);
 		AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 	}
 
@@ -100,21 +98,7 @@ public partial class MainWindow : Window
 
 	private void SetMaximized(bool maximized) => WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
 
-	/// <summary>Returns the canvas to the select tool, where elements are moved, scaled, rotated and cropped.</summary>
-	private void OnSelectModeClick(object? sender, RoutedEventArgs e) => SetCanvasTool(anchorMode: false);
-
-	/// <summary>Switches the canvas to the anchor tool, where a press selects an element and the drag places the point it rotates around.</summary>
-	private void OnAnchorModeClick(object? sender, RoutedEventArgs e) => SetCanvasTool(anchorMode: true);
-
-	/// <summary>Applies a canvas tool and lights the top bar button standing for it.</summary>
-	private void SetCanvasTool(bool anchorMode)
-	{
-		Canvas.IsAnchorMode = anchorMode;
-		AnchorModeButton.Classes.Set("active", anchorMode);
-		SelectModeButton.Classes.Set("active", !anchorMode);
-	}
-
-	/// <summary>Runs a rebound shortcut on the canvas tools; text fields keep the keys for typing instead.</summary>
+	/// <summary>Runs a rebound shortcut; text fields keep the keys for typing instead.</summary>
 	private void OnWindowKeyDown(object? sender, KeyEventArgs e)
 	{
 		if (e.Handled)
@@ -126,12 +110,6 @@ public partial class MainWindow : Window
 
 		switch (keyBinds.FindAction(e.Key, e.KeyModifiers))
 		{
-			case KeyBind.KeyAction.Selection:
-				SetCanvasTool(anchorMode: false);
-				break;
-			case KeyBind.KeyAction.Anchor:
-				SetCanvasTool(anchorMode: true);
-				break;
 			case KeyBind.KeyAction.Undo:
 				Canvas.Undo();
 				break;

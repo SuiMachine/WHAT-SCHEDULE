@@ -13,12 +13,6 @@ internal sealed class KeyBinds
 
 	private static string BindsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WHAT SCHEDULE", "keybinds.json");
 
-	[JsonProperty("selection")]
-	public KeyBind Selection { get; set; } = KeyBind.Single(Key.Q);
-
-	[JsonProperty("anchor")]
-	public KeyBind Anchor { get; set; } = KeyBind.Single(Key.W);
-
 	[JsonProperty("undo")]
 	public KeyBind Undo { get; set; } = new() { Key = Key.Z, Modifiers = KeyModifiers.Control };
 
@@ -27,8 +21,6 @@ internal sealed class KeyBinds
 
 	public KeyBind GetBind(KeyBind.KeyAction action) => action switch
 	{
-		KeyBind.KeyAction.Selection => Selection,
-		KeyBind.KeyAction.Anchor => Anchor,
 		KeyBind.KeyAction.Undo => Undo,
 		KeyBind.KeyAction.Redo => Redo,
 		_ => throw new ArgumentOutOfRangeException(nameof(action)),
@@ -62,8 +54,6 @@ internal sealed class KeyBinds
 
 	public KeyBinds Copy() => new()
 	{
-		Selection = Selection.Duplicate(),
-		Anchor = Anchor.Duplicate(),
 		Undo = Undo.Duplicate(),
 		Redo = Redo.Duplicate(),
 	};
@@ -71,8 +61,6 @@ internal sealed class KeyBinds
 	//Puts the binds of source back on this instance, which is the one the main window keeps using.
 	public void CopyFrom(KeyBinds source)
 	{
-		Selection = source.Selection.Duplicate();
-		Anchor = source.Anchor.Duplicate();
 		Undo = source.Undo.Duplicate();
 		Redo = source.Redo.Duplicate();
 	}
@@ -117,12 +105,6 @@ internal sealed class KeyBinds
 	{
 		switch (action)
 		{
-			case KeyBind.KeyAction.Selection:
-				Selection = bind;
-				break;
-			case KeyBind.KeyAction.Anchor:
-				Anchor = bind;
-				break;
 			case KeyBind.KeyAction.Undo:
 				Undo = bind;
 				break;
@@ -134,8 +116,6 @@ internal sealed class KeyBinds
 
 	private void FillMissing()
 	{
-		Selection ??= KeyBind.Single(Key.Q);
-		Anchor ??= KeyBind.Single(Key.W);
 		Undo ??= new() { Key = Key.Z, Modifiers = KeyModifiers.Control };
 		Redo ??= new() { Key = Key.Y, Modifiers = KeyModifiers.Control };
 	}

@@ -268,8 +268,6 @@ public partial class MainWindow : Window
 
 	private async void OnAddLabelClick(object? sender, EventArgs e) => await Canvas.Menus.AddLabelAsync(new SKPoint(0, 0));
 
-	private async void OnAddImageClick(object? sender, EventArgs e) => await Canvas.Menus.AddImageAsync(new SKPoint(0, 0));
-
 	private async void OnAddImageFromAssetClick(object? sender, EventArgs e) => await Canvas.Menus.AddImageFromAssetAsync(new SKPoint(0, 0));
 
 	private async void OnAddNineSliceImageClick(object? sender, EventArgs e) => await Canvas.Menus.AddNineSliceImageAsync(new SKPoint(0, 0));

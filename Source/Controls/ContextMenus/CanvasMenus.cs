@@ -163,16 +163,12 @@ internal sealed class CanvasMenus
 		//The image creation paths sit under one parent so the menu stays short; each opens a dialog.
 		var createImage = new MenuItem { Header = "Create image" };
 
-		var addImageImport = new MenuItem { Header = "Import new..." };
-		addImageImport.Click += async (_, _) => await AddImageAsync(contextMenuPosition);
-
-		var addImageAsset = new MenuItem { Header = "Select asset..." };
+		var addImageAsset = new MenuItem { Header = "Create an image..." };
 		addImageAsset.Click += async (_, _) => await AddImageFromAssetAsync(contextMenuPosition);
 
-		var addNineSliceImage = new MenuItem { Header = "9-slice image..." };
+		var addNineSliceImage = new MenuItem { Header = "Create a 9-slice image..." };
 		addNineSliceImage.Click += async (_, _) => await AddNineSliceImageAsync(contextMenuPosition);
 
-		createImage.Items.Add(addImageImport);
 		createImage.Items.Add(addImageAsset);
 		createImage.Items.Add(addNineSliceImage);
 
@@ -213,34 +209,6 @@ internal sealed class CanvasMenus
 		canvas.Selection.SelectedElement = element;
 		canvas.Focus();
 		canvas.InvalidateVisual();
-	}
-
-	public async Task AddImageAsync(SKPoint position)
-	{
-		var document = canvas.Document;
-		if (document is null || document.Width <= 0 || document.Height <= 0)
-			return;
-
-		var topLevel = TopLevel.GetTopLevel(canvas);
-		if (topLevel is null)
-			return;
-
-		var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-		{
-			Title = "Add image",
-			AllowMultiple = false,
-			FileTypeFilter = [FilePickerFileTypes.ImageAll],
-		});
-		if (files.Count != 1)
-			return;
-
-		await using var stream = await files[0].OpenReadAsync();
-		var bitmap = SKBitmap.Decode(stream);
-		if (bitmap is null)
-			return;
-
-		var assetId = document.AddAsset(bitmap, files[0].Name);
-		document.Add(new ImageElement(document, assetId, position), true);
 	}
 
 	/// <summary>Adds an image element at <paramref name="position"/> drawing an asset the user picks from the document's existing assets.</summary>

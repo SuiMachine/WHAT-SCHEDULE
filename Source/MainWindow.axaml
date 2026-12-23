@@ -98,15 +98,8 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 						<NativeMenuItem Header="Assets manager..." Click="OnAssetsEditorClick" />
 						<NativeMenuItemSeparator />
 						<NativeMenuItem Header="Create a label..." Click="OnAddLabelClick" />
-						<NativeMenuItem Header="Create image">
-							<NativeMenuItem.Menu>
-								<NativeMenu>
-									<NativeMenuItem Header="Import new..." Click="OnAddImageClick" />
-									<NativeMenuItem Header="Select asset..." Click="OnAddImageFromAssetClick" />
-									<NativeMenuItem Header="9-slice image..." Click="OnAddNineSliceImageClick" />
-								</NativeMenu>
-							</NativeMenuItem.Menu>
-						</NativeMenuItem>
+						<NativeMenuItem Header="Create an image..." Click="OnAddImageFromAssetClick" />
+						<NativeMenuItem Header="Create a 9-slice image..." Click="OnAddNineSliceImageClick" />
 					</NativeMenu>
 				</NativeMenuItem.Menu>
 			</NativeMenuItem>

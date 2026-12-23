@@ -107,7 +107,7 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 	void IInspectorBuilder.AddTextBox(string header, Func<string> getter, Action<string> setter) => AddTextBox(header, getter, setter);
 	void IInspectorBuilder.AddTextArea(string header, Func<string> getter, Action<string> setter, bool includeVariableButton) => AddTextArea(header, getter, setter, includeVariableButton);
 	void IInspectorBuilder.AddComboBox(string header, string[] items, Func<string> getter, Action<string> setter) => AddComboBox(header, items, getter, setter);
-	void IInspectorBuilder.AddNumber(string header, Func<float> getter, Action<float> setter, float? minimum, float? maximum) => AddNumber(header, getter, setter, minimum, maximum);
+	void IInspectorBuilder.AddNumber(string header, Func<float> getter, Action<float> setter, float? minimum, float? maximum, float stepSize) => AddNumber(header, getter, setter, minimum, maximum, stepSize);
 	void IInspectorBuilder.AddToggle(string header, Func<bool> getter, Action<bool> setter) => AddToggle(header, getter, setter);
 	void IInspectorBuilder.AddSlider(string header, float minimum, float maximum, Func<float> getter, Action<float> setter) => AddSlider(header, minimum, maximum, getter, setter);
 	void IInspectorBuilder.AddColor(string header, Func<SKColor> getter, Action<SKColor> setter) => AddColor(header, getter, setter);
@@ -481,7 +481,7 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 	/// <summary>A numeric editor with spin buttons. The value is previewed live while it changes and a whole
 	/// edit run (typing, a pointer drag on a spin button, or a run of held keyboard steps) commits as a
 	/// single undo entry when the run ends on Enter or focus loss; input the control cannot parse is discarded.</summary>
-	private NumericUpDown NumberEditor(string header, Func<float> get, Action<float> set, float? minimum = null, float? maximum = null)
+	private NumericUpDown NumberEditor(string header, Func<float> get, Action<float> set, float? minimum = null, float? maximum = null, float stepSize = 1f)
 	{
 		//The bounds are decimal's own extremes when absent; a float bound always fits inside that range.
 		var box = new NumericUpDown
@@ -490,6 +490,7 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 			NumberFormat = CultureInfo.InvariantCulture.NumberFormat,
 			Minimum = (decimal?)minimum ?? decimal.MinValue,
 			Maximum = (decimal?)maximum ?? decimal.MaxValue,
+			Increment = (decimal)stepSize,
 		};
 
 		//Value changes that come from the sync refresh must not start an edit or commit anything.
@@ -536,8 +537,8 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		return box;
 	}
 
-	private void AddNumber(string header, Func<float> get, Action<float> set, float? minimum = null, float? maximum = null) =>
-		AddRow(header, NumberEditor(header, get, set, minimum, maximum));
+	private void AddNumber(string header, Func<float> get, Action<float> set, float? minimum = null, float? maximum = null, float stepSize = 1f) =>
+		AddRow(header, NumberEditor(header, get, set, minimum, maximum, stepSize));
 
 	/// <summary>A switch that commits as soon as it is toggled. Only user clicks raise the switch's
 	/// click event, so the sync refreshes setting its state never record undo states.</summary>
@@ -816,10 +817,10 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 
 				Place(NumberEditor($"Point {index + 1}",
 					() => ReadMaskPoint(group, index).X,
-					value => WriteMaskPoint(group, index, value, null)), 1, new Thickness(0, 2, 8, 2));
+					value => WriteMaskPoint(group, index, value, null), stepSize: 1f), 1, new Thickness(0, 2, 8, 2));
 				Place(NumberEditor($"Point {index + 1}",
 					() => ReadMaskPoint(group, index).Y,
-					value => WriteMaskPoint(group, index, null, value)), 3, new Thickness(0, 2, 0, 2));
+					value => WriteMaskPoint(group, index, null, value), stepSize: 1f), 3, new Thickness(0, 2, 0, 2));
 
 				AddRow($"Point {index + 1}", editor);
 			}

@@ -24,18 +24,11 @@ public sealed class NineSliceImageElement : ImageElement
 
 	public override string Kind => NineSliceImageElementData.KindName;
 
-	/// <summary>Draws the bitmap as a 9-slice into the element's box; the base draw still applies rotation, flips,
-	/// the drop shadow, the corner radius clip, opacity, blend mode and the tint pass around this content.</summary>
 	protected override void DrawContent(SKCanvas canvas, SKRect bounds, SKPaint paint)
 	{
 		DrawSliced(canvas, Bitmap, SliceLeft, SliceTop, SliceRight, SliceBottom, ChunkScale, bounds, paint);
 	}
 
-	/// <summary>Draws <paramref name="bitmap"/> as a 9-slice into <paramref name="box"/>: the four margins split the
-	/// bitmap into a 3x3 grid whose corners keep their bitmap-pixel size multiplied by <paramref name="chunkScale"/>,
-	/// shrunk only when the box cannot fit them, while the edges stretch along one axis and the center along both.
-	/// The margins are clamped into the bitmap, keeping at least one pixel of center chunk. Shared with the 9-slice
-	/// editor's preview so both render identically.</summary>
 	internal static void DrawSliced(SKCanvas canvas, SKBitmap bitmap, float left, float top, float right, float bottom, float chunkScale, SKRect box, SKPaint paint)
 	{
 		if (box.Width <= 0 || box.Height <= 0)
@@ -119,9 +112,6 @@ public sealed class NineSliceImageElement : ImageElement
 		return clone;
 	}
 
-	/// <summary>The 9-slice inspector overrides the plain image's entirely: the slice settings come first, right after
-	/// the panel's position and layer rows, cropping is not offered because a sliced bitmap is drawn whole, and the
-	/// remaining image sections follow.</summary>
 	public override void BuildInspectorRows(IInspectorBuilder builder)
 	{
 		builder.AddSection("9-Slice");
@@ -132,7 +122,7 @@ public sealed class NineSliceImageElement : ImageElement
 		builder.AddNumber("Right", () => SliceRight, value => SliceRight = value, 0f);
 		builder.AddNumber("Bottom", () => SliceBottom, value => SliceBottom = value, 0f);
 		//The chunk scale multiplies every margin when drawing; it does not move the guide lines, which stay in bitmap pixels.
-		builder.AddNumber("Chunk scale", () => ChunkScale, value => ChunkScale = value, MinChunkScale, MaxChunkScale);
+		builder.AddNumber("Chunk scale", () => ChunkScale, value => ChunkScale = value, MinChunkScale, MaxChunkScale, stepSize: 0.1f);
 
 		BuildImageRows(builder);
 		BuildSizeRows(builder);

@@ -10,12 +10,6 @@ using WhatSchedule.Extensions;
 
 namespace WhatSchedule.Controls;
 
-/// <summary>
-/// A single in-progress pointer drag. The canvas picks one from its hit-test
-/// chain on pointer press and forwards every move and release to it until the
-/// drag ends, so each interaction is self-contained instead of a branch in a
-/// shared state machine.
-/// </summary>
 internal interface IPointerDrag
 {
 	Cursor Cursor { get; }

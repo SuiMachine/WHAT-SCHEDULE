@@ -8,11 +8,6 @@ using WhatSchedule.Elements;
 
 namespace WhatSchedule.Controls;
 
-/// <summary>
-/// Draws the vector mask of the group being edited on the canvas — the polygon through the group's own
-/// transform with a handle on each vertex — and finds where the pointer grabs the mask: at a vertex,
-/// on an edge, or inside the loop.
-/// </summary>
 internal static class MaskLayer
 {
 	/// <summary>The mask vertex <paramref name="position"/> is over, within the handle hit radius.</summary>

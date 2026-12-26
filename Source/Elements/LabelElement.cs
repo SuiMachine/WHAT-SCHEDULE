@@ -14,12 +14,8 @@ using WhatSchedule.Rendering.Definitions;
 
 namespace WhatSchedule.Elements;
 
-/// <summary>
-/// A text element rendered with fill, outline, drop shadow and glow.
-/// </summary>
 public sealed class LabelElement : CanvasElement
 {
-	/// <summary>The element's kind as shown to the user, e.g. in the undo history.</summary>
 	public override string Kind => LabelElementData.KindName;
 
 	/// <summary>The user-given name, or the first non-empty line of the label text, or its kind when there is neither, as shown in the hierarchy list.</summary>
@@ -54,87 +50,40 @@ public sealed class LabelElement : CanvasElement
 	};
 
 	public string Text { get; set; } = "Label";
-
-	/// <summary>The font family the text is rendered with; falls back to the default font when unavailable.</summary>
 	public string FontFamily { get; set; } = "Arial";
-
-	/// <summary>The style (weight and slant) requested from the font family.</summary>
 	public SKFontStyle FontStyle { get; set; } = SKFontStyle.Normal;
-
 	public float FontSize { get; set; } = 48f;
-
-	/// <summary>Extra space inserted between glyphs, in pixels.</summary>
 	public float LetterSpacing { get; set; }
-
-	/// <summary>Horizontal stretch in percent; 100 is the typeface's natural width.</summary>
 	public float Stretch { get; set; } = 100f;
-
-	/// <summary>Italic slant in degrees; 0 is upright.</summary>
 	public float Skew { get; set; }
-
-	/// <summary>Line height as a multiple of the font's height; 1 packs the lines tightly.</summary>
 	public float LineHeight { get; set; } = 1f;
-
-	/// <summary>How the lines are placed within the text box's width.</summary>
 	public TextAlignment Alignment { get; set; } = TextAlignment.Left;
-
-	/// <summary>How the text block is placed vertically within the text box.</summary>
 	public TextVerticalPlacement VerticalPlacement { get; set; } = TextVerticalPlacement.Top;
-
-	/// <summary>The width of the box the text is placed in; null sizes the box to the measured text.</summary>
 	public float? Width { get; set; }
-
-	/// <summary>The height of the box the text is placed in; null sizes the box to the measured text.</summary>
 	public float? Height { get; set; }
-
-	/// <summary>Casing applied to the text before rendering; the stored text is unchanged.</summary>
 	public TextTransform Transform { get; set; } = TextTransform.None;
 
 	public SKColor TextColor { get; set; } = SKColors.White;
-
-	/// <summary>Whole-label opacity from 0 (transparent) to 1 (opaque).</summary>
 	public float Opacity { get; set; } = 1f;
-
-	/// <summary>Whether the fill is a gradient from <see cref="TextColor"/> to <see cref="GradientColor"/>.</summary>
 	public bool GradientFill { get; set; }
 
 	public SKColor GradientColor { get; set; } = SKColors.White;
-
-	/// <summary>The gradient's direction in degrees, 0 left to right, 90 top to bottom.</summary>
 	public float GradientAngle { get; set; }
 
 	public SKColor OutlineColor { get; set; } = SKColors.Black;
 
 	public float OutlineWidth { get; set; } = 2f;
-
-	/// <summary>Where the outline stroke sits relative to the glyph edge.</summary>
 	public OutlinePosition OutlinePosition { get; set; } = OutlinePosition.Center;
-
-	/// <summary>The color of the outline drawn outside the main outline.</summary>
 	public SKColor SecondOutlineColor { get; set; } = SKColors.White;
-
-	/// <summary>The visible thickness of the outer outline in pixels; 0 hides it.</summary>
 	public float SecondOutlineWidth { get; set; }
-
 	public SKColor ShadowColor { get; set; } = SKColors.Black.WithAlpha(140);
 
 	public float ShadowBlur { get; set; } = 6f;
-
 	public SKPoint ShadowOffset { get; set; } = new(3f, 3f);
-
-	/// <summary>How the shadow composites onto the background.</summary>
 	public SKBlendMode ShadowBlendMode { get; set; } = SKBlendMode.SrcOver;
-
-	/// <summary>The color of the blurred glow drawn behind the label; transparent alpha hides it.</summary>
 	public SKColor GlowColor { get; set; } = SKColors.Transparent;
-
-	/// <summary>The glow's blur radius in pixels.</summary>
 	public float GlowBlur { get; set; }
-
-	/// <summary>Gaussian blur applied to the whole label; 0 is sharp.</summary>
 	public float Blur { get; set; }
-
-	/// <summary>How the whole label composites onto the background.</summary>
 	public SKBlendMode BlendMode { get; set; } = SKBlendMode.SrcOver;
 
 	public bool FlipX { get; set; }
@@ -449,99 +398,42 @@ public sealed class LabelElement : CanvasElement
 	public sealed class LabelElementData : ElementData
 	{
 		public const string KindName = "Label";
-
 		public override string Kind => KindName;
-
 		public string Text { get; set; } = "Label";
-
 		public string FontFamily { get; set; } = "Arial";
-
-		/// <summary>The requested font weight as a Skia weight value (400 normal, 700 bold); null in documents saved before font styles existed.</summary>
 		public int? FontWeight { get; set; }
-
-		/// <summary>The requested font slant as a Skia slant value (0 upright, 1 italic); null in documents saved before font styles existed.</summary>
 		public int? FontSlant { get; set; }
-
 		public float FontSize { get; set; } = 48f;
-
-		/// <summary>Null in documents saved before letter spacing existed.</summary>
 		public float? LetterSpacing { get; set; }
-
-		/// <summary>Null in documents saved before stretching existed.</summary>
 		public float? Stretch { get; set; }
-
-		/// <summary>Null in documents saved before skewing existed.</summary>
 		public float? Skew { get; set; }
-
-		/// <summary>Null in documents saved before line height existed.</summary>
 		public float? LineHeight { get; set; }
-
-		/// <summary>The text alignment as its name; null in documents saved before alignment existed.</summary>
 		public string? Alignment { get; set; }
-
-		/// <summary>The vertical placement as its name; null in documents saved before text boxes existed.</summary>
 		public string? VerticalPlacement { get; set; }
-
-		/// <summary>The width of the text box; null in documents saved before text boxes existed, sizing the box to the text.</summary>
 		public float? Width { get; set; }
-
-		/// <summary>The height of the text box; null in documents saved before text boxes existed, sizing the box to the text.</summary>
 		public float? Height { get; set; }
 
 		/// <summary>The text transform as its name; null in documents saved before transforms existed.</summary>
 		public string? Transform { get; set; }
-
 		public string? TextColor { get; set; }
-
-		/// <summary>Null in documents saved before whole-label opacity existed.</summary>
 		public float? Opacity { get; set; }
-
-		/// <summary>Null in documents saved before gradient fill existed.</summary>
 		public bool? GradientFill { get; set; }
-
 		public string? GradientColor { get; set; }
-
-		/// <summary>Null in documents saved before gradient fill existed.</summary>
 		public float? GradientAngle { get; set; }
-
 		public string? OutlineColor { get; set; }
-
 		public float OutlineWidth { get; set; } = 2f;
-
-		/// <summary>The outline position as its name; null in documents saved before outline positions existed.</summary>
 		public string? OutlinePosition { get; set; }
-
-		/// <summary>Null in documents saved before the second outline existed.</summary>
 		public string? SecondOutlineColor { get; set; }
-
-		/// <summary>Null in documents saved before the second outline existed.</summary>
 		public float? SecondOutlineWidth { get; set; }
-
 		public string? ShadowColor { get; set; }
-
 		public float ShadowBlur { get; set; } = 6f;
-
 		public PointData? ShadowOffset { get; set; }
-
-		/// <summary>The shadow's blend mode as its name; null in documents saved before shadow blend modes existed.</summary>
 		public string? ShadowBlendMode { get; set; }
-
-		/// <summary>Null in documents saved before glow existed.</summary>
 		public string? GlowColor { get; set; }
-
-		/// <summary>Null in documents saved before glow existed.</summary>
 		public float? GlowBlur { get; set; }
-
-		/// <summary>Null in documents saved before whole-label blur existed.</summary>
 		public float? Blur { get; set; }
-
-		/// <summary>The label's blend mode as its name; null in documents saved before blend modes existed.</summary>
 		public string? BlendMode { get; set; }
-
-		/// <summary>Null in documents saved before flipping existed.</summary>
 		public bool? FlipX { get; set; }
-
-		/// <summary>Null in documents saved before flipping existed.</summary>
 		public bool? FlipY { get; set; }
 	}
 }

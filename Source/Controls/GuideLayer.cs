@@ -8,11 +8,6 @@ using WhatSchedule.Documents;
 
 namespace WhatSchedule.Controls;
 
-/// <summary>
-/// Creates, picks and draws the user-placed aligning lines stored on the
-/// document. View-only behaviour in document coordinates, so guides are
-/// never rendered into exported images.
-/// </summary>
 internal static class GuideLayer
 {
 	/// <summary>How close the pointer must be to an element edge, in screen pixels, for Shift-dragging to snap the guide to it.</summary>

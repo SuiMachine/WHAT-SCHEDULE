@@ -73,7 +73,6 @@ public sealed class ElementHierarchyView : Control
 	/// <summary>The pointer position where the pressed row started, to tell a click from a drag.</summary>
 	private Point dragStart;
 
-	/// <summary>Whether the pointer is currently dragging the top edge to resize the view.</summary>
 	private bool resizing;
 
 	/// <summary>The view's height when the resize started, in pixels.</summary>
@@ -82,10 +81,7 @@ public sealed class ElementHierarchyView : Control
 	/// <summary>The pointer position where the resize started.</summary>
 	private Point resizeStart;
 
-	/// <summary>Whether the pointer currently hovers the resize band.</summary>
 	private bool gripHover;
-
-	/// <summary>Whether the pointer currently hovers the new group button in the header band.</summary>
 	private bool buttonHover;
 
 	public ElementHierarchyView()

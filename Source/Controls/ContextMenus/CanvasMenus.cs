@@ -60,7 +60,6 @@ internal sealed class CanvasMenus
 		canvasMenu = BuildCanvasMenu();
 	}
 
-	/// <summary>Opens the ruler unit menu when <paramref name="position"/> lies on a ruler strip.</summary>
 	public bool ShowRulerMenu(Point position)
 	{
 		var horizontal = position.X >= ThemeDefinition.RulerThickness && position.Y < ThemeDefinition.RulerThickness;
@@ -79,7 +78,6 @@ internal sealed class CanvasMenus
 		return true;
 	}
 
-	/// <summary>Opens the add-element menu, remembering the document position it was opened at.</summary>
 	public bool ShowCanvasMenu(Point position)
 	{
 		var document = canvas.Document;
@@ -211,7 +209,6 @@ internal sealed class CanvasMenus
 		canvas.InvalidateVisual();
 	}
 
-	/// <summary>Adds an image element at <paramref name="position"/> drawing an asset the user picks from the document's existing assets.</summary>
 	public async Task AddImageFromAssetAsync(SKPoint position)
 	{
 		var document = canvas.Document;
@@ -228,7 +225,6 @@ internal sealed class CanvasMenus
 		document.Add(new ImageElement(document, assetId, position), true);
 	}
 
-	/// <summary>Adds a 9-slice image element at <paramref name="position"/> drawing an asset the user picks; its slice margins start at zero.</summary>
 	public async Task AddNineSliceImageAsync(SKPoint position)
 	{
 		var document = canvas.Document;
@@ -249,7 +245,6 @@ internal sealed class CanvasMenus
 		await EditNineSliceAsync(element);
 	}
 
-	/// <summary>Opens the 9-slice editor for <paramref name="element"/>; its margins apply to the element live while the window is open.</summary>
 	public async Task EditNineSliceAsync(NineSliceImageElement element)
 	{
 		var document = canvas.Document;

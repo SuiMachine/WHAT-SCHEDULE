@@ -85,7 +85,6 @@ namespace WhatSchedule.Controls.Dialogs
 			};
 		}
 
-		/// <summary>Asks the user to confirm an action; returns true only when the user confirms it.</summary>
 		public static async Task<bool> ShowDialog(Window owner, string title, string message, string confirmText)
 		{
 			var dialog = new ConfirmationDialog(title, message, confirmText, showCancel: true);
@@ -98,7 +97,6 @@ namespace WhatSchedule.Controls.Dialogs
 			return await dialog.ShowDialog<bool>(owner);
 		}
 
-		/// <summary>Shows a message the user can only acknowledge.</summary>
 		public static async Task ShowMessage(Window owner, string title, string message)
 		{
 			var dialog = new ConfirmationDialog(title, message, "OK", showCancel: false);

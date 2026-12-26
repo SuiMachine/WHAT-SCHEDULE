@@ -14,12 +14,6 @@ using WhatSchedule.Elements;
 
 namespace WhatSchedule.Controls;
 
-/// <summary>
-/// The property panel of the element selected on the canvas: position for every element,
-/// font and styling for labels, size and aspect ratio for images. Every edit is applied
-/// through the document's undo history, and the displayed values follow changes made on
-/// the canvas (dragging, scaling, undo/redo) live.
-/// </summary>
 public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 {
 	private static string[]? fontFamilies;

@@ -596,11 +596,6 @@ public class PreviewCanvas : Control, IDisposable
 		e.Handled = true;
 	}
 
-	/// <summary>
-	/// Drops the image files dragged onto the canvas: each becomes an image element at the document pixel it landed
-	/// on, every next file one step away so a batch does not stack into one invisible pile; the last one selects.
-	/// A file that is no image or cannot be read is skipped, so one bad file does not stop the rest.
-	/// </summary>
 	private async void OnFileDrop(object? sender, DragEventArgs e)
 	{
 		e.Handled = true;

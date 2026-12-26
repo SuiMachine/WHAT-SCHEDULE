@@ -1,17 +1,12 @@
 // Copyright (C) 2026 Sui_VT
 // Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 
-// If there is a class that has too many summeries - it's this one
-// But it is an abstract base class, so I am willing to accept it - Sui
 using Avalonia.Input;
 using SkiaSharp;
 using WhatSchedule.Documents;
 
 namespace WhatSchedule.Elements;
 
-/// <summary>
-/// Base class for everything rendered in the canvas
-/// </summary>
 public abstract class CanvasElement
 {
 	/// <summary>The group this element lives in, or null when it sits at the document root.</summary>
@@ -34,28 +29,13 @@ public abstract class CanvasElement
 	/// <summary>Local rotation of the element, duh! In degrees, clockwise, around the rotation pivot.</summary>
 	public float Rotation { get; set; }
 
-	/// <summary>Current size of the element's bounding box in content pixels.</summary>
 	public abstract SKSize Size { get; }
 
-	/// <summary>The element's kind as shown to the user, e.g. in the undo history.</summary>
 	public abstract string Kind { get; }
-
-	/// <summary>The user-given name shown in the hierarchy list, or null to fall back to <see cref="Kind"/>.</summary>
 	public string? Name { get; set; }
-
-	/// <summary>The single schedule tag assigned to this element, or null when it has none; toggling is enforced by <see cref="WhatSchedule.Documents.Document.ToggleTagTracked"/>.</summary>
 	public ScheduleTag? Tag { get; set; }
-
-	/// <summary>Whether the element refuses to be moved, scaled, rotated or cropped directly on the canvas; a group
-	/// still carries its locked children with its own transform, and the hierarchy view's row menu sets the lock.</summary>
 	public bool IsLocked { get; set; }
-
-	/// <summary>Whether the element is kept out of the document: it is not drawn, not rendered into exports
-	/// and not picked on the canvas, but still listed in the hierarchy view, whose row menu toggles it.
-	/// A hidden group hides everything inside it; its contents keep their place and return when it shows again.</summary>
 	public bool IsHidden { get; set; }
-
-	/// <summary>The element's name as shown in the hierarchy list; the user-given name, the kind by default.</summary>
 	public virtual string DisplayName => Name ?? Kind;
 
 	/// <summary>The unrotated box of the element in its own content space: leaves place their box at <see cref="Position"/>, groups enclose their children.</summary>
@@ -70,20 +50,12 @@ public abstract class CanvasElement
 	/// <summary>The origin of the element's own frame, in the same space as <see cref="ContentBounds"/>: a leaf's box starts at its position, a group's content space is its own frame already.</summary>
 	protected virtual SKPoint FrameOrigin => Position;
 
-	/// <summary>The rotation anchor used while none is placed, in the element's own frame: the center of the box.</summary>
 	protected virtual SKPoint DefaultAnchor => new(Size.Width / 2, Size.Height / 2);
 
-	/// <summary>The point the element rotates around, in its own frame: the anchor placed on it, or the default while none is.</summary>
 	public SKPoint RotationAnchor => Anchor ?? DefaultAnchor;
 
-	/// <summary>The point the element rotates around, in its content space.</summary>
 	protected SKPoint Pivot => FrameOrigin + RotationAnchor;
 
-	/// <summary>
-	/// Moves the element's rotation anchor to <paramref name="anchor"/> — or back to the default when null — without
-	/// moving the element itself: the position absorbs the shift the new pivot would otherwise introduce, so only
-	/// what a rotation goes around changes and the element stays exactly where it is drawn.
-	/// </summary>
 	public virtual void MoveAnchor(SKPoint? anchor)
 	{
 		var pivotShift = RotationAnchor - (anchor ?? DefaultAnchor);
@@ -124,10 +96,7 @@ public abstract class CanvasElement
 			Anchor = new SKPoint(anchor.X * factor.X, anchor.Y * factor.Y);
 	}
 
-	/// <summary>Maps <paramref name="point"/> from the element's content space into the parent's content space, applying only the element's own rotation (and scale for groups).</summary>
 	public virtual SKPoint ToParentSpace(SKPoint point) => Rotate(point, Pivot, Rotation);
-
-	/// <summary>Maps <paramref name="point"/> from the parent's content space into the element's content space; the inverse of <see cref="ToParentSpace"/>.</summary>
 	public virtual SKPoint ToContentSpace(SKPoint point) => Rotate(point, Pivot, -Rotation);
 
 	/// <summary>Maps <paramref name="point"/> from the parent's content space into document space, through every ancestor's transform.</summary>
@@ -139,10 +108,7 @@ public abstract class CanvasElement
 	/// <summary>The total rotation of every ancestor group, in degrees; the element's visual rotation is this plus <see cref="Rotation"/>.</summary>
 	public float ParentRotation => AncestorRotation(Parent);
 
-	/// <summary>Transforms <paramref name="point"/> from document space into the element's unrotated local space.</summary>
 	public SKPoint ToLocal(SKPoint point) => ToContentSpace(DocumentToParent(point));
-
-	/// <summary>Transforms <paramref name="point"/> from the element's unrotated local space into document space.</summary>
 	public SKPoint ToDocument(SKPoint point) => ParentToDocument(ToParentSpace(point));
 
 	/// <summary>Maps <paramref name="point"/> from document space into the element's own frame, the space <see cref="Anchor"/> is measured in.</summary>
@@ -225,7 +191,6 @@ public abstract class CanvasElement
 		return sum;
 	}
 
-	/// <summary>Rotates <paramref name="point"/> around <paramref name="center"/> by <paramref name="degrees"/> (clockwise, y-down).</summary>
 	internal static SKPoint Rotate(SKPoint point, SKPoint center, float degrees) => center + RotateVector(point - center, degrees);
 
 	/// <summary>Rotates <paramref name="vector"/> by <paramref name="degrees"/> (clockwise, y-down) around the origin.</summary>
@@ -240,7 +205,6 @@ public abstract class CanvasElement
 		return new SKPoint(vector.X * cos - vector.Y * sin, vector.X * sin + vector.Y * cos);
 	}
 
-	/// <summary>Whether <paramref name="point"/> (in document pixels) lies inside the rotated element.</summary>
 	public virtual bool Contains(SKPoint point)
 	{
 		var local = ToLocal(point);
@@ -262,8 +226,6 @@ public abstract class CanvasElement
 	/// <summary>The filter the element's children render under: none when the element carries a tag itself, since a tagged container claims its whole content for that tag's variant.</summary>
 	internal TagFilter? ChildFilter(TagFilter? filter) => Tag is null ? filter : null;
 
-	/// <summary>Whether the element is displayed under the activity <paramref name="filter"/>: a hidden element is
-	/// never drawn and never picked on the canvas, and neither is a group's content while the group stays hidden.</summary>
 	internal bool IsDisplayed(TagFilter? filter) => !IsHidden && PassesFilter(filter);
 
 	/// <summary>

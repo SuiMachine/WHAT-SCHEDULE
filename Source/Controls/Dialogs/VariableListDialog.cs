@@ -11,12 +11,9 @@ using WhatSchedule.Elements;
 
 namespace WhatSchedule.Controls.Dialogs
 {
-	/// <summary>A picker for the schedule's defined variables: one is picked by its category, then by the time
-	/// zone it belongs to, then by its day and format, so the schedule's whole variable space never shows as one
-	/// list. The steps slide in the direction the picker travels. Picking a variable returns its name for the caller to insert.</summary>
+	/// <summary>A picker for all sorts of variables with grouping per category</summary>
 	public sealed class VariableListDialog : Window
 	{
-		/// <summary>The kinds the picker groups the schedule's variables into.</summary>
 		private enum VariableCategory
 		{
 			Date,
@@ -44,7 +41,6 @@ namespace WhatSchedule.Controls.Dialogs
 			PageTransition = new PageSlide(TimeSpan.FromMilliseconds(200), PageSlide.SlideAxis.Horizontal),
 		};
 
-		/// <summary>Returns to the previous step; hidden in the first one.</summary>
 		private readonly Button backButton = new() { Content = "Back", IsVisible = false };
 
 		/// <summary>The category picked in the first step.</summary>

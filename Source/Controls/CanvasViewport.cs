@@ -6,10 +6,6 @@ using SkiaSharp;
 
 namespace WhatSchedule.Controls;
 
-/// <summary>
-/// The pan/zoom state of the document preview: where the document image lands
-/// on screen and how to convert between screen and document coordinates.
-/// </summary>
 internal sealed class CanvasViewport
 {
 	public double Scale { get; private set; } = 1;

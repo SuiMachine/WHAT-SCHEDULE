@@ -3,12 +3,10 @@
 
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.SpellChecker;
 using WhatSchedule.Documents;
 
 namespace WhatSchedule.Controls.Dialogs
 {
-	/// <summary>A single-line text prompt; with a document it also offers a button inserting the reference of the variable the user picks.</summary>
 	public sealed class TextPromptDialog : Window
 	{
 		private readonly TextBox textBox;
@@ -68,8 +66,6 @@ namespace WhatSchedule.Controls.Dialogs
 			Opened += (_, _) => textBox.Focus();
 		}
 
-		/// <summary>Asks the user for a single line of text; returns null when the user cancels.
-		/// With a <paramref name="document"/>, a "Use variable" button inserts the reference of the variable picked from it at the caret.</summary>
 		public static async Task<string?> ShowDialog(Window owner, string title, string caption, string defaultText = "", Document? document = null)
 		{
 			var dialog = new TextPromptDialog(title, caption, defaultText, document);

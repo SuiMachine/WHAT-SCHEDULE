@@ -73,7 +73,6 @@ public partial class NineSliceEditorDialog : Window
 		LoadElement();
 	}
 
-	/// <summary>Opens the editor for <paramref name="element"/>; its margins apply to the element live while the window is open.</summary>
 	internal static async Task ShowAsync(Window parent, NineSliceImageElement element)
 	{
 		var window = new NineSliceEditorDialog(element);
@@ -140,8 +139,6 @@ public partial class NineSliceEditorDialog : Window
 		SyncInputs();
 	}
 
-	/// <summary>Applies the margins and chunk scale to the element, clamps them, and refreshes the views;
-	/// the numeric inputs are only refreshed when the change did not come from them.</summary>
 	private void ApplyEdits(float left, float top, float right, float bottom, float chunkScale, bool refreshInputs)
 	{
 		if (element is null)

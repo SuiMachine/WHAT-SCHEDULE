@@ -7,29 +7,18 @@ using WhatSchedule.Controls;
 
 namespace WhatSchedule.Elements;
 
-/// <summary>
-/// A container of other elements transformed together: the children live in the group's own
-/// content space, and the group places that space into its parent with its local position,
-/// rotation and scale. The group's bounds enclose its children, and its rotation and scale
-/// pivot around the content origin, so moving one child never shifts its siblings.
-/// </summary>
 public sealed class GroupElement : CanvasElement
 {
 	/// <summary>The smallest scale a group can be dragged down to, so it can never collapse to nothing.</summary>
 	private const float MinScale = 0.05f;
 
 	private readonly List<CanvasElement> children = new();
-
-	/// <summary>The group's kind as shown to the user, e.g. in the undo history.</summary>
 	public override string Kind => GroupElementData.KindName;
 
 	/// <summary>The elements in the group, in rendering order, bottom first.</summary>
 	public IReadOnlyList<CanvasElement> Children => children;
 
-	/// <summary>Horizontal scale of the group's content, 1 being the children's natural size.</summary>
 	public float ScaleX { get; set; } = 1f;
-
-	/// <summary>Vertical scale of the group's content, 1 being the children's natural size.</summary>
 	public float ScaleY { get; set; } = 1f;
 
 	/// <summary>The group's vector mask: the polygon's vertices in the group's content space, closed into a
@@ -78,7 +67,6 @@ public sealed class GroupElement : CanvasElement
 	/// <summary>A group's content space is its own frame, so an anchor is measured from the content origin, which <see cref="RebaseToContentBounds"/> keeps at the center of the bounds.</summary>
 	protected override SKPoint FrameOrigin => SKPoint.Empty;
 
-	/// <summary>Until an anchor is placed the group rotates around its content origin, which <see cref="RebaseToContentBounds"/> keeps at the center of the bounds.</summary>
 	protected override SKPoint DefaultAnchor => SKPoint.Empty;
 
 	/// <summary>Places the group's content space into its parent: the content scales and rotates around its anchor, and the anchor lands on the local position.</summary>

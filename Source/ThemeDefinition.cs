@@ -14,7 +14,6 @@ public static class ThemeDefinition
 	/// <summary>The static definition of the element hierarchy view docked under the inspector: its metrics, its style and its pointer tuning.</summary>
 	public static class HierarchyView
 	{
-		/// <summary>The font size of the header, the hint and the element names.</summary>
 		public const double FontSize = 12;
 
 		/// <summary>The height of the resize band at the top edge, in pixels.</summary>
@@ -35,28 +34,17 @@ public static class ThemeDefinition
 		/// <summary>The indent of one hierarchy level, in pixels.</summary>
 		public const double IndentWidth = 12;
 
-		/// <summary>The size of the group rows' expansion chevron, in pixels; the shape spans it.</summary>
 		public const double ChevronSize = 9;
 
-		/// <summary>The chevron of a group row whose children are listed, matching the inspector's section arrows.</summary>
 		public static readonly Geometry ExpandedChevron = Geometry.Parse("M0,2 L4.5,6 L9,2");
-
-		/// <summary>The chevron of a group row whose children are hidden, pointing at the ones it would show.</summary>
 		public static readonly Geometry CollapsedChevron = Geometry.Parse("M2,0 L6,4.5 L2,9");
 
 		/// <summary>The pen of the group rows' expansion chevrons.</summary>
 		public static readonly IPen ChevronPen = new Pen(RulerLabel, 1.5);
 
-		/// <summary>The width of the new group button in the header band, in pixels.</summary>
 		public const double NewGroupButtonWidth = 16;
-
-		/// <summary>The height of the new group button in the header band, in pixels.</summary>
 		public const double NewGroupButtonHeight = 14;
-
-		/// <summary>The length of the arms of the new group button's plus sign, in pixels.</summary>
 		public const double NewGroupPlusArm = 3;
-
-		/// <summary>The smallest height the top edge can shrink the view to, in pixels.</summary>
 		public const double MinViewHeight = 80;
 
 		/// <summary>The height left to the inspector above when the view is grown the largest, in pixels.</summary>
@@ -98,10 +86,7 @@ public static class ThemeDefinition
 		/// <summary>The typeface group rows are drawn with, so containers stand out from their contents.</summary>
 		public static readonly Typeface GroupTypeface = new(LabelTypeface.FontFamily, FontStyle.Normal, FontWeight.Bold);
 
-		/// <summary>The cursor over the rows and the new group button, which act on a click.</summary>
 		public static readonly Cursor HandCursor = new(StandardCursorType.Hand);
-
-		/// <summary>The cursor over the resize band at the top edge.</summary>
 		public static readonly Cursor ResizeCursor = new(StandardCursorType.SizeNorthSouth);
 	}
 

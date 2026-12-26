@@ -4,7 +4,6 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.SpellChecker;
 using WhatSchedule.Documents;
 using WhatSchedule.Elements;
 
@@ -13,18 +12,10 @@ namespace WhatSchedule.Controls.Dialogs
 	/// <summary>The schedule data the editor returns on OK: the week and the document's custom variables.</summary>
 	public readonly record struct ScheduleEdit(ScheduleWeek Week, Dictionary<string, string> Variables);
 
-	/// <summary>
-	/// An editor for the schedule: one row per day with the stream's title, whether the streamer streams
-	/// that day and when the stream starts, plus the week's time zone, its converted times and the custom variables.
-	/// The day data (e.g. "Monday_Time", "Monday_Time_ET") is reserved variables. OK returns the edited schedule;
-	/// Cancel changes nothing.
-	/// </summary>
 	public sealed class ScheduleEditorDialog : Window
 	{
 		/// <summary>The start time the day rows' pickers are initialized with when an entry carries none.</summary>
 		private static TimeOnly DefaultStreamTime => ScheduleDayEntry.DefaultStreamTime;
-
-		/// <summary>The week the editor was opened on, whose start, date culture and zone the edited week keeps.</summary>
 		private readonly ScheduleWeek week;
 
 		/// <summary>The zone the edited week's times belong to, as a portable ID; null means the system's local zone.</summary>
@@ -46,10 +37,8 @@ namespace WhatSchedule.Controls.Dialogs
 		/// <summary>The vertical list the conversion rows sit in.</summary>
 		private readonly StackPanel conversionList = new() { Spacing = 4 };
 
-		/// <summary>Kept enabled only while every variable name is set, unique and free of the reserved names, and every conversion suffix is set, well-formed and unique.</summary>
 		private readonly Button okButton = new() { Content = "OK", IsDefault = true };
 
-		/// <summary>Picks how the week's stream start times are displayed, e.g. "17:30" or "5:30 PM".</summary>
 		private readonly ComboBox timeFormatBox = new()
 		{
 			ItemsSource = new[] { "24-hour (17:30)", "12-hour (5:30 PM)" },
@@ -181,7 +170,7 @@ namespace WhatSchedule.Controls.Dialogs
 			//The list scrolls within its cap instead of growing the window without bound.
 			var listScroll = new ScrollViewer { Content = variableList, MaxHeight = 200, Margin = new Avalonia.Thickness(0, 4, 0, 4) };
 			var addVariableButton = new Button { Content = "Add variable", HorizontalAlignment = HorizontalAlignment.Left };
-			addVariableButton.Click += (_, _) => AddVariableRow("", "");
+			addVariableButton.Click += (_, _) => AddCustomVariableRow("", "");
 
 			//The header, the hint, the capped list and the add button each take what they need.
 			var variablesSection = new Grid
@@ -209,7 +198,7 @@ namespace WhatSchedule.Controls.Dialogs
 			foreach (var conversion in week.Conversions)
 				AddConversionRow(conversion.Suffix, conversion.TimeZoneId);
 			foreach (var (name, value) in variables)
-				AddVariableRow(name, value);
+				AddCustomVariableRow(name, value);
 		}
 
 		/// <summary>Opens the editor on copies of the given week and variables; returns the edited schedule only when the user confirms with OK.</summary>
@@ -227,7 +216,6 @@ namespace WhatSchedule.Controls.Dialogs
 			grid.Children.Add(header);
 		}
 
-		/// <summary>Adds one day's row to the grid: the day's name, its stream's title box, streaming toggle and start time picker.</summary>
 		private void AddDayRow(Grid grid, int row, string dayName, ScheduleDayEntry entry)
 		{
 			var name = new TextBlock { Text = dayName, Margin = new Avalonia.Thickness(0, 6, 16, 6), VerticalAlignment = VerticalAlignment.Center };
@@ -255,21 +243,19 @@ namespace WhatSchedule.Controls.Dialogs
 			timePickers.Add(time);
 		}
 
-		/// <summary>Appends a custom variable row with the given name and value, or an empty one for a new variable.</summary>
-		private void AddVariableRow(string name, string value)
+		private void AddCustomVariableRow(string name, string value)
 		{
 			var variableRow = new VariableRow();
 			variableRow.NameBox.Text = name;
 			variableRow.ValueBox.Text = value;
 			variableRow.NameBox.TextChanged += (_, _) => RefreshOkButton();
-			variableRow.RemoveRequested += () => RemoveVariableRow(variableRow);
+			variableRow.RemoveRequested += () => RemoveCustomVariableRow(variableRow);
 			variableList.Children.Add(variableRow);
 			variableRows.Add(variableRow);
 			RefreshOkButton();
 		}
 
-		/// <summary>Removes a custom variable row from the list.</summary>
-		private void RemoveVariableRow(VariableRow row)
+		private void RemoveCustomVariableRow(VariableRow row)
 		{
 			variableList.Children.Remove(row);
 			variableRows.Remove(row);
@@ -312,9 +298,6 @@ namespace WhatSchedule.Controls.Dialogs
 		private static bool IsValidSuffix(string suffix) =>
 			suffix.Length > 0 && suffix.All(character => char.IsLetterOrDigit(character) || character == '_');
 
-		/// <summary>Re-checks every conversion suffix and variable name: OK stays enabled while every suffix is set,
-		/// well-formed and unique, and every variable name is set and free; anything that is already used (a reserved day
-		/// name, a name a conversion builds, or another row's name) gets a red outline on its box.</summary>
 		private void RefreshOkButton()
 		{
 			//The well-formed suffixes the rows currently build variable names from; the malformed ones only keep OK disabled.

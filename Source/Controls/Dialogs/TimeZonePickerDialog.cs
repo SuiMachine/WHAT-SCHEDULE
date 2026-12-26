@@ -10,7 +10,6 @@ namespace WhatSchedule.Controls.Dialogs
 	/// <summary>A zone picked from the list: its portable ID, null meaning the system's local zone.</summary>
 	public readonly record struct ZoneSelection(string? TimeZoneId);
 
-	/// <summary>A searchable list of the system's time zones; picking one returns it, or null when the list is dismissed.</summary>
 	public sealed class TimeZonePickerDialog : Window
 	{
 		/// <summary>The zones the list offers: the system's local zone first, then every zone the system knows, as the system shows them.</summary>
@@ -67,7 +66,6 @@ namespace WhatSchedule.Controls.Dialogs
 			return await dialog.ShowDialog<ZoneSelection?>(owner);
 		}
 
-		/// <summary>The zones' display names, as the list shows them.</summary>
 		private static string[] Names((string? Id, string Text)[] zones) => [.. zones.Select(zone => zone.Text)];
 
 		/// <summary>Whether a zone matches the search: its display name or its ID contains the search text, ignoring case.</summary>

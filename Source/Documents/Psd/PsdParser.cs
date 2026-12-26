@@ -41,14 +41,8 @@ public sealed record PsdLayer(PsdRect Rect, string Name, byte Opacity, string Bl
 /// <summary>The layers of a Photoshop file.</summary>
 public sealed record PsdDocument(int Width, int Height, IReadOnlyList<PsdLayer> Layers);
 
-/// <summary>
-/// Reads the layers of a Photoshop (PSD) file, written from Adobe's published file format specification: layer records
-/// with their channel data, names, blend keys and group boundaries. A layer mask is multiplied into the layer's alpha
-/// channel, since the importer has no separate mask concept. Only 8-bit RGB and grayscale documents are supported.
-/// </summary>
 public static class PsdParser
 {
-	/// <summary>Parses the layers of <paramref name="file"/>, which must start with the Photoshop file signature.</summary>
 	public static PsdDocument Parse(byte[] file)
 	{
 		var reader = new PsdReader(file);
@@ -76,7 +70,6 @@ public static class PsdParser
 		return new PsdDocument(width, height, ReadLayers(reader, colorMode));
 	}
 
-	/// <summary>Reads the layer records and their channel data, which the file stores after the records.</summary>
 	private static IReadOnlyList<PsdLayer> ReadLayers(PsdReader reader, uint colorMode)
 	{
 		if (reader.SectionLength() == 0)

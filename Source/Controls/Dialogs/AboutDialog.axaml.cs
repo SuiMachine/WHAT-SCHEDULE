@@ -26,7 +26,6 @@ namespace WhatSchedule.Controls.Dialogs
 
 		private void OnViewLicenseClick(object? sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo { FileName = LicenseUrl, UseShellExecute = true });
 
-		//Opens the link stored in the clicked button's Tag.
 		private void OnCreditLinkClick(object? sender, RoutedEventArgs e)
 		{
 			if ((sender as Button)?.Tag is string url)

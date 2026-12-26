@@ -16,11 +16,6 @@ namespace WhatSchedule.Controls.Dialogs
 		Cancelled,
 	}
 
-	/// <summary>
-	/// The color editor dialog. The Sample button closes the dialog asking for a canvas sample; the caller
-	/// then samples the canvas and reopens the editor with the drawn color, or reopens it unchanged when the
-	/// sampling was cancelled.
-	/// </summary>
 	public partial class ColorPickerDialog : Window
 	{
 		public ColorPickerDialog()

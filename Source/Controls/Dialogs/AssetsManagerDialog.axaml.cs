@@ -111,7 +111,6 @@ public partial class AssetsManagerDialog : Window
 
 	private string? SelectedAssetId => AssetList.SelectedIndex >= 0 && AssetList.SelectedIndex < rows.Count ? rows[AssetList.SelectedIndex].Id : null;
 
-	/// <summary>Builds one table row. Preview image, user-friendly name, id (by which we tie elements), use counter.</summary>
 	private Grid BuildRow(AssetRow row)
 	{
 		var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("44,*,180,56") };
@@ -182,7 +181,6 @@ public partial class AssetsManagerDialog : Window
 		return grid;
 	}
 
-	/// <summary>Rebuilds the table from the store, keeping the selection on the same asset when it still exists.</summary>
 	private void RefreshRows()
 	{
 		//A removed asset's thumbnail outlives its row only until the next refresh.
@@ -210,7 +208,6 @@ public partial class AssetsManagerDialog : Window
 		RefreshButtons();
 	}
 
-	/// <summary>The row's tiny preview, rendered once per asset and kept until the dialog closes.</summary>
 	private WriteableBitmap GetThumbnail(DocumentAsset asset)
 	{
 		if (!thumbnails.TryGetValue(asset.Id, out var thumbnail))
@@ -242,7 +239,6 @@ public partial class AssetsManagerDialog : Window
 		UpdatePreview();
 	}
 
-	/// <summary>Shows the selected asset in the big preview box; clears the box when nothing is selected.</summary>
 	private void UpdatePreview()
 	{
 		PreviewImage.Source = null;
@@ -335,14 +331,12 @@ public partial class AssetsManagerDialog : Window
 		SelectAsset(lastId);
 	}
 
-	/// <summary>Accepts a drag hovering over the dialog while it drags files; the copy effect tells the source the drop will import them.</summary>
 	private void OnDragOver(object? sender, DragEventArgs e)
 	{
 		e.DragEffects = e.DataTransfer.Formats.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
 		e.Handled = true;
 	}
 
-	/// <summary>Imports the image files dropped onto the dialog as new assets, the same way the Import button does.</summary>
 	private async void OnFileDrop(object? sender, DragEventArgs e)
 	{
 		e.Handled = true;

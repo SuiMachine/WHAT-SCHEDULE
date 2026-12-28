@@ -1,8 +1,14 @@
 // Copyright (C) 2026 Sui_VT
 // Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 
+using System.Globalization;
+using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using SkiaSharp;
 using WhatSchedule.Controls.Dialogs;
@@ -14,11 +20,33 @@ public partial class TemplateCreatorDialog : Window
 {
 	private readonly IStorageProvider? storageProvider;
 
-	/// <summary>The template being configured; the preview renders it and Create hands it to the caller.</summary>
-	private readonly Document document = new();
+	/// <summary>The template being configured: the canvas size and the background pick.</summary>
+	private TemplateSettings settings = new();
+
+	/// <summary>The scratch document the preview renders and Create hands to the caller; its background
+	/// is a canvas-sized composite of the picked image.</summary>
+	private Document document = new();
 
 	/// <summary>Whether the document's ownership moved to the caller, so closing must not dispose its assets.</summary>
 	private bool handedOver;
+
+	/// <summary>The live controls of the showing section, rebuilt on every visit; null while another step shows.</summary>
+	private TextBox? backgroundPath;
+	private TextBlock? backgroundInfo;
+	private NumericUpDown? widthInput;
+	private NumericUpDown? heightInput;
+
+	/// <summary>The background section's texts, kept across visits so a rebuilt section shows the current state.</summary>
+	private string backgroundPathText = string.Empty;
+	private string backgroundInfoText = string.Empty;
+
+	/// <summary>The suggested canvas sizes: landscape and portrait pairs from Full HD up to 4K.</summary>
+	private static readonly (int Width, int Height)[] SuggestedResolutions =
+	[
+		(1920, 1080), (1080, 1920),
+		(2560, 1440), (1440, 2560),
+		(3840, 2160), (2160, 3840),
+	];
 
 	//The XAML loader needs a public parameterless constructor; the dialog itself always opens through ShowAsync.
 	public TemplateCreatorDialog() : this(null)
@@ -29,13 +57,319 @@ public partial class TemplateCreatorDialog : Window
 	{
 		InitializeComponent();
 		this.storageProvider = storageProvider;
+		//The steps slide like the variable selector's: forward from the right, back from the left.
+		StepHost.PageTransition = new PageSlide(TimeSpan.FromMilliseconds(200), PageSlide.SlideAxis.Horizontal);
 		Preview.Document = document;
+		ShowMenu();
 	}
 
 	/// <summary>Shows the dialog; returns the configured template document, or null when the user cancels.</summary>
 	public static async Task<Document?> ShowAsync(Window owner, IStorageProvider storageProvider)
 	{
 		return await new TemplateCreatorDialog(storageProvider).ShowDialog<Document?>(owner);
+	}
+
+	/// <summary>The first step: the fixed 2x2 grid of section buttons.</summary>
+	private void ShowMenu(bool backwards = false)
+	{
+		StepHost.IsTransitionReversed = backwards;
+		backgroundPath = null;
+		backgroundInfo = null;
+		widthInput = null;
+		heightInput = null;
+
+		var grid = new UniformGrid
+		{
+			Columns = 2,
+			Rows = 2,
+			HorizontalAlignment = HorizontalAlignment.Center,
+			Margin = new Thickness(0, 8, 0, 0),
+		};
+		grid.Children.Add(SectionButton("Document", TemplateSection.Document));
+		grid.Children.Add(SectionButton("Background", TemplateSection.Background));
+		grid.Children.Add(SectionButton("Layout", TemplateSection.Layout));
+		grid.Children.Add(SectionButton("Save/Load", TemplateSection.SaveLoad));
+
+		var panel = new StackPanel { Spacing = 8 };
+		panel.Children.Add(new TextBlock { Text = "Pick a section to edit.", Foreground = ThemeDefinition.RulerTick });
+		panel.Children.Add(grid);
+		StepHost.Content = panel;
+	}
+
+	/// <summary>A fixed-size button of the section grid, opening its section when clicked; icons join its content later.</summary>
+	private Button SectionButton(string title, TemplateSection section)
+	{
+		var button = new Button
+		{
+			Content = title,
+			Tag = section,
+			Width = 110,
+			Height = 70,
+			Margin = new Thickness(4),
+			FontSize = 12,
+			HorizontalContentAlignment = HorizontalAlignment.Center,
+			VerticalContentAlignment = VerticalAlignment.Center,
+		};
+		button.Click += OnSectionClick;
+		return button;
+	}
+
+	private void OnSectionClick(object? sender, RoutedEventArgs e)
+	{
+		if (sender is Button { Tag: TemplateSection section })
+			ShowSection(section);
+	}
+
+	/// <summary>The second step: the picked section's settings, with a back button returning to the grid.</summary>
+	private void ShowSection(TemplateSection section)
+	{
+		StepHost.IsTransitionReversed = false;
+		backgroundPath = null;
+		backgroundInfo = null;
+		widthInput = null;
+		heightInput = null;
+
+		var backButton = new Button { Content = "Back" };
+		backButton.Click += (_, _) => ShowMenu(backwards: true);
+
+		var header = new StackPanel
+		{
+			Orientation = Orientation.Horizontal,
+			Spacing = 8,
+			Margin = new Thickness(0, 0, 0, 8),
+			Children =
+			{
+				backButton,
+				new TextBlock
+				{
+					Text = SectionTitle(section),
+					FontWeight = FontWeight.Bold,
+					Foreground = ThemeDefinition.RulerLabel,
+					VerticalAlignment = VerticalAlignment.Center,
+				},
+			},
+		};
+
+		var panel = new DockPanel { LastChildFill = true };
+		DockPanel.SetDock(header, Dock.Top);
+		panel.Children.Add(header);
+		panel.Children.Add(new ScrollViewer { Content = SectionContent(section) });
+		StepHost.Content = panel;
+	}
+
+	private static string SectionTitle(TemplateSection section) => section switch
+	{
+		TemplateSection.Document => "Document",
+		TemplateSection.Background => "Background",
+		TemplateSection.Layout => "Layout",
+		TemplateSection.SaveLoad => "Save/Load",
+		_ => throw new ArgumentOutOfRangeException(nameof(section)),
+	};
+
+	/// <summary>The settings of one section; the unfinished ones say so until they are filled in.</summary>
+	private Control SectionContent(TemplateSection section) => section switch
+	{
+		TemplateSection.Document => DocumentContent(),
+		TemplateSection.Background => BackgroundContent(),
+		TemplateSection.SaveLoad => SaveLoadContent(),
+		_ => PlaceholderContent(),
+	};
+
+	private static TextBlock PlaceholderContent() => new()
+	{
+		Text = "Nothing here yet.",
+		FontSize = 12,
+		TextWrapping = TextWrapping.Wrap,
+		Foreground = ThemeDefinition.RulerTick,
+	};
+
+	/// <summary>The document section: the canvas size in pixels, with the suggested resolutions below it.</summary>
+	private StackPanel DocumentContent()
+	{
+		widthInput = SizeInput(settings.Width);
+		heightInput = SizeInput(settings.Height);
+
+		var suggestions = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
+		foreach (var (width, height) in SuggestedResolutions)
+		{
+			var button = new Button { Content = $"{width}×{height}", Margin = new Thickness(2), FontSize = 12 };
+			button.Click += (_, _) => SetCanvasSize(width, height);
+			suggestions.Children.Add(button);
+		}
+
+		return new StackPanel
+		{
+			Spacing = 8,
+			Children =
+			{
+				SizeRow("Width", widthInput),
+				SizeRow("Height", heightInput),
+				new TextBlock
+				{
+					Text = "Suggested resolutions:",
+					FontSize = 12,
+					Foreground = ThemeDefinition.RulerTick,
+					Margin = new Thickness(0, 4, 0, 0),
+				},
+				suggestions,
+			},
+		};
+	}
+
+	/// <summary>A pixel size editor bounded to the canvas sizes the creator accepts; changes apply live.</summary>
+	private NumericUpDown SizeInput(int value)
+	{
+		var input = new NumericUpDown
+		{
+			FormatString = "0",
+			NumberFormat = CultureInfo.InvariantCulture.NumberFormat,
+			Minimum = TemplateSettings.MinCanvasSize,
+			Maximum = TemplateSettings.MaxCanvasSize,
+			Value = value,
+			Increment = 1,
+			HorizontalAlignment = HorizontalAlignment.Stretch,
+		};
+		input.ValueChanged += OnCanvasSizeChanged;
+		return input;
+	}
+
+	private static Grid SizeRow(string label, NumericUpDown input)
+	{
+		var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		row.Children.Add(new TextBlock
+		{
+			Text = label,
+			Foreground = ThemeDefinition.RulerLabel,
+			VerticalAlignment = VerticalAlignment.Center,
+			Margin = new Thickness(0, 0, 8, 0),
+		});
+		Grid.SetColumn(input, 1);
+		row.Children.Add(input);
+		return row;
+	}
+
+	private void OnCanvasSizeChanged(object? sender, NumericUpDownValueChangedEventArgs e)
+	{
+		if (widthInput?.Value is not { } width || heightInput?.Value is not { } height)
+			return;
+
+		settings.Width = (int)Math.Round(width);
+		settings.Height = (int)Math.Round(height);
+		ApplySettings();
+	}
+
+	/// <summary>Applies a suggested resolution. The inputs' change handler applies it as well; the explicit
+	/// call covers the case where the canvas already had the suggested size.</summary>
+	private void SetCanvasSize(int width, int height)
+	{
+		settings.Width = width;
+		settings.Height = height;
+		if (widthInput is not null)
+			widthInput.Value = width;
+		if (heightInput is not null)
+			heightInput.Value = height;
+		ApplySettings();
+	}
+
+	/// <summary>Rebuilds the scratch document's background from the settings: a canvas-sized composite of the
+	/// picked image, or no background while none is picked. The replaced composite is disposed.</summary>
+	private void ApplySettings()
+	{
+		var previousId = document.BackgroundAssetId;
+		var composite = settings.BuildBackground();
+		if (composite is null)
+		{
+			document.BackgroundAssetId = null;
+			CreateButton.IsEnabled = false;
+		}
+		else
+		{
+			document.SetBackgroundAsset(composite, "Background");
+			CreateButton.IsEnabled = true;
+		}
+
+		if (previousId is not null && document.Assets.TryGetValue(previousId, out var previous) && document.RemoveAsset(previousId))
+			previous.Bitmap.Dispose();
+	}
+
+	/// <summary>The background section: the image composited onto the canvas.</summary>
+	private StackPanel BackgroundContent()
+	{
+		backgroundPath = new TextBox
+		{
+			IsReadOnly = true,
+			PlaceholderText = "No image selected",
+			Text = backgroundPathText,
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		backgroundInfo = new TextBlock
+		{
+			FontSize = 12,
+			TextWrapping = TextWrapping.Wrap,
+			Foreground = ThemeDefinition.RulerTick,
+			Text = backgroundInfoText,
+		};
+
+		var browseButton = new Button
+		{
+			Content = "Browse...",
+			Margin = new Thickness(8, 0, 0, 0),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		browseButton.Click += OnBrowseClick;
+
+		var pathRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		pathRow.Children.Add(backgroundPath);
+		Grid.SetColumn(browseButton, 1);
+		pathRow.Children.Add(browseButton);
+
+		return new StackPanel
+		{
+			Spacing = 8,
+			Children =
+			{
+				new TextBlock
+				{
+					Text = "The background image is composited onto the canvas size set in the document section.",
+					FontSize = 12,
+					TextWrapping = TextWrapping.Wrap,
+					Foreground = ThemeDefinition.RulerTick,
+				},
+				pathRow,
+				backgroundInfo,
+			},
+		};
+	}
+
+	/// <summary>The Save/Load section: persisting the template being edited as a .wtemplate file.</summary>
+	private StackPanel SaveLoadContent()
+	{
+		var panel = new StackPanel { Spacing = 8 };
+		Choice(panel, "Save template...", "Writes the template to a .wtemplate file", OnSaveClick);
+		Choice(panel, "Load template...", "Replaces the template with a saved .wtemplate file", OnLoadClick);
+		return panel;
+	}
+
+	/// <summary>A full-width button with a title and a dim hint below it, running <paramref name="pick"/> when clicked.</summary>
+	private static void Choice(StackPanel panel, string title, string hint, EventHandler<RoutedEventArgs> pick)
+	{
+		var button = new Button
+		{
+			Content = new StackPanel
+			{
+				Spacing = 2,
+				Children =
+				{
+					new TextBlock { Text = title, Foreground = ThemeDefinition.RulerLabel },
+					new TextBlock { Text = hint, Foreground = ThemeDefinition.RulerTick, FontSize = 11 },
+				},
+			},
+			HorizontalAlignment = HorizontalAlignment.Stretch,
+			HorizontalContentAlignment = HorizontalAlignment.Left,
+			Padding = new Thickness(10, 6),
+		};
+		button.Click += pick;
+		panel.Children.Add(button);
 	}
 
 	private async void OnBrowseClick(object? sender, RoutedEventArgs e)
@@ -61,20 +395,98 @@ public partial class TemplateCreatorDialog : Window
 			return;
 		}
 
-		//The new background replaces the old one; the previous asset is dropped once nothing references it.
-		var previousId = document.BackgroundAssetId;
-		document.SetBackgroundAsset(bitmap, "Background");
-		if (previousId is not null && document.Assets.TryGetValue(previousId, out var previous) && document.RemoveAsset(previousId))
-			previous.Bitmap.Dispose();
-
-		BackgroundPath.Text = files[0].Path.LocalPath;
-		BackgroundInfo.Text = $"{bitmap.Width} × {bitmap.Height} pixels";
-		CreateButton.IsEnabled = true;
+		//The original pick stays in the settings; the document carries a canvas-sized composite of it.
+		settings.Background?.Dispose();
+		settings.Background = bitmap;
+		ApplySettings();
+		SetBackgroundTexts(files[0].Path.LocalPath, $"{bitmap.Width} × {bitmap.Height} pixels");
 	}
 
-	private void OnCreateClick(object? sender, RoutedEventArgs e)
+	/// <summary>Remembers the background section's texts and updates its live controls when the section is showing.</summary>
+	private void SetBackgroundTexts(string path, string info)
 	{
-		if (document.Background is null)
+		backgroundPathText = path;
+		backgroundInfoText = info;
+		if (backgroundPath is not null)
+			backgroundPath.Text = path;
+		if (backgroundInfo is not null)
+			backgroundInfo.Text = info;
+	}
+
+	private async void OnSaveClick(object? sender, RoutedEventArgs e)
+	{
+		if (storageProvider is null)
+			return;
+
+		var file = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+		{
+			Title = "Save template",
+			SuggestedFileName = "template",
+			DefaultExtension = "wtemplate",
+			FileTypeChoices = [new FilePickerFileType("WHAT Schedule template") { Patterns = ["*.wtemplate"] }],
+		});
+		if (file is null)
+			return;
+
+		await using var stream = await file.OpenWriteAsync();
+		TemplateSerializer.Save(settings, stream);
+	}
+
+	private async void OnLoadClick(object? sender, RoutedEventArgs e)
+	{
+		if (storageProvider is null)
+			return;
+
+		var files = await storageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+		{
+			Title = "Load template",
+			AllowMultiple = false,
+			FileTypeFilter = [new FilePickerFileType("WHAT Schedule template") { Patterns = ["*.wtemplate"] }],
+		});
+		if (files.Count != 1)
+			return;
+
+		try
+		{
+			await using var stream = await files[0].OpenReadAsync();
+			ReplaceTemplate(TemplateSerializer.Load(stream), files[0].Path.LocalPath);
+		}
+		catch (Exception ex)
+		{
+			await ConfirmationDialog.ShowMessage(this, "Error", "The file could not be loaded: " + ex.Message);
+		}
+	}
+
+	/// <summary>Replaces the template being edited with a loaded one; the previous template's bitmaps must not leak.</summary>
+	private void ReplaceTemplate(TemplateSettings loaded, string path)
+	{
+		foreach (var asset in document.Assets.Values)
+			asset.Bitmap.Dispose();
+		settings.Background?.Dispose();
+
+		settings = loaded;
+		document = new Document();
+		Preview.Document = document;
+		ApplySettings();
+
+		SetBackgroundTexts(path, settings.Background is { } background ? $"{background.Width} × {background.Height} pixels" : string.Empty);
+		if (widthInput is not null)
+			widthInput.Value = settings.Width;
+		if (heightInput is not null)
+			heightInput.Value = settings.Height;
+	}
+
+	private async void OnCreateClick(object? sender, RoutedEventArgs e)
+	{
+		if (settings.Background is null)
+			return;
+
+		//Applying replaces the main window's document and ends the creator session, so ask first and
+		//remind the user that only a saved .wtemplate file keeps the template editable later.
+		var apply = await ConfirmationDialog.ShowDialog(this, "Template creator",
+			"Apply this template? This replaces the current document. Save the template first if you want to edit it further.",
+			"Apply", "Cancel");
+		if (!apply)
 			return;
 
 		//Ownership of the document moves to the caller, so the dialog must not dispose its assets on closing.
@@ -88,7 +500,8 @@ public partial class TemplateCreatorDialog : Window
 	{
 		base.OnClosing(e);
 		Preview.Dispose();
-		//A document nobody took ownership of must not leak its bitmaps.
+		//The original pick never leaves the dialog; the document's bitmaps only when nobody took ownership of it.
+		settings.Background?.Dispose();
 		if (!handedOver)
 			foreach (var asset in document.Assets.Values)
 				asset.Bitmap.Dispose();

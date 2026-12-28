@@ -19,7 +19,8 @@
 		<Grid.ColumnDefinitions>
 			<ColumnDefinition Width="*" MinWidth="100" />
 			<ColumnDefinition Width="Auto" />
-			<ColumnDefinition Width="280" MinWidth="200" />
+			<!--Wide enough for the fixed 2x2 section grid so it never clips.-->
+			<ColumnDefinition Width="280" MinWidth="260" />
 		</Grid.ColumnDefinitions>
 		<Border Grid.Column="0" BorderBrush="{x:Static app:ThemeDefinition.Border}" BorderThickness="1" ClipToBounds="True">
 			<tc:TemplatePreview x:Name="Preview" />
@@ -32,26 +33,9 @@
 					<Button x:Name="CreateButton" Content="Create" IsDefault="True" IsEnabled="False"
 							Click="OnCreateClick" />
 				</StackPanel>
-				<ScrollViewer>
-					<!--Further settings sections stack below the background one.-->
-					<StackPanel Margin="8" Spacing="8">
-						<TextBlock Text="Template creator" FontSize="16" FontWeight="Bold"
-								   Foreground="{x:Static app:ThemeDefinition.AboutHeader}" />
-						<TextBlock Text="Background" FontWeight="Bold" Margin="0,4,0,0"
-								   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
-						<TextBlock Text="The background image sets the canvas size of the new project."
-								   FontSize="12" TextWrapping="Wrap"
-								   Foreground="{x:Static app:ThemeDefinition.RulerTick}" />
-						<Grid ColumnDefinitions="*,Auto">
-							<TextBox x:Name="BackgroundPath" IsReadOnly="True" PlaceholderText="No image selected"
-									 VerticalAlignment="Center" />
-							<Button Grid.Column="1" Content="Browse..." Margin="8,0,0,0"
-									VerticalAlignment="Center" Click="OnBrowseClick" />
-						</Grid>
-						<TextBlock x:Name="BackgroundInfo" FontSize="12" TextWrapping="Wrap"
-								   Foreground="{x:Static app:ThemeDefinition.RulerTick}" />
-					</StackPanel>
-				</ScrollViewer>
+				<!--The steps slide through this host: the section grid first, then the picked section.
+					The step content itself is built in code, like the variable selector does.-->
+				<TransitioningContentControl x:Name="StepHost" Margin="8" />
 			</DockPanel>
 		</Border>
 	</Grid>

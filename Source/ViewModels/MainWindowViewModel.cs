@@ -12,6 +12,7 @@ using WhatSchedule.Controls.Dialogs;
 using WhatSchedule.Documents;
 using WhatSchedule.Elements;
 using WhatSchedule.Rendering;
+using WhatSchedule.TemplateCreator;
 
 namespace WhatSchedule.ViewModels;
 
@@ -80,12 +81,12 @@ public partial class MainWindowViewModel : ObservableObject
 		if (provider is null || owner is null)
 			return;
 
-		//The template creator picks the background; it will also host the template generator once it exists.
-		var background = await TemplateCreatorDialog.ShowAsync(owner, provider);
-		if (background is null)
+		//The template creator configures a whole new document and previews it while editing.
+		var template = await TemplateCreatorDialog.ShowAsync(owner, provider);
+		if (template is null)
 			return;
 
-		Document.PrepareNewWithBackground(background);
+		ReplaceDocument(template);
 	}
 
 	[RelayCommand]

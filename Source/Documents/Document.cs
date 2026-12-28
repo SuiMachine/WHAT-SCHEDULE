@@ -437,14 +437,4 @@ public sealed class Document
 		RaiseChanged();
 		return true;
 	}
-
-	internal void PrepareNewWithBackground(SKBitmap bitmap)
-	{
-		rootElements.Clear();
-		guides.Clear();
-		assets.Clear();
-		History.Clear();
-		BackgroundAssetId = AddAsset(bitmap, "Background");
-		RaiseChanged();
-	}
 }

@@ -5,15 +5,20 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using SkiaSharp;
+using WhatSchedule.Controls.Dialogs;
+using WhatSchedule.Documents;
 
-namespace WhatSchedule.Controls.Dialogs;
+namespace WhatSchedule.TemplateCreator;
 
 public partial class TemplateCreatorDialog : Window
 {
 	private readonly IStorageProvider? storageProvider;
 
-	/// <summary>The picked background, owned by the dialog until Create hands it to the caller.</summary>
-	private SKBitmap? background;
+	/// <summary>The template being configured; the preview renders it and Create hands it to the caller.</summary>
+	private readonly Document document = new();
+
+	/// <summary>Whether the document's ownership moved to the caller, so closing must not dispose its assets.</summary>
+	private bool handedOver;
 
 	//The XAML loader needs a public parameterless constructor; the dialog itself always opens through ShowAsync.
 	public TemplateCreatorDialog() : this(null)
@@ -24,12 +29,13 @@ public partial class TemplateCreatorDialog : Window
 	{
 		InitializeComponent();
 		this.storageProvider = storageProvider;
+		Preview.Document = document;
 	}
 
-	/// <summary>Shows the dialog; returns the picked background bitmap, or null when the user cancels.</summary>
-	public static async Task<SKBitmap?> ShowAsync(Window owner, IStorageProvider storageProvider)
+	/// <summary>Shows the dialog; returns the configured template document, or null when the user cancels.</summary>
+	public static async Task<Document?> ShowAsync(Window owner, IStorageProvider storageProvider)
 	{
-		return await new TemplateCreatorDialog(storageProvider).ShowDialog<SKBitmap?>(owner);
+		return await new TemplateCreatorDialog(storageProvider).ShowDialog<Document?>(owner);
 	}
 
 	private async void OnBrowseClick(object? sender, RoutedEventArgs e)
@@ -55,8 +61,12 @@ public partial class TemplateCreatorDialog : Window
 			return;
 		}
 
-		background?.Dispose();
-		background = bitmap;
+		//The new background replaces the old one; the previous asset is dropped once nothing references it.
+		var previousId = document.BackgroundAssetId;
+		document.SetBackgroundAsset(bitmap, "Background");
+		if (previousId is not null && document.Assets.TryGetValue(previousId, out var previous) && document.RemoveAsset(previousId))
+			previous.Bitmap.Dispose();
+
 		BackgroundPath.Text = files[0].Path.LocalPath;
 		BackgroundInfo.Text = $"{bitmap.Width} × {bitmap.Height} pixels";
 		CreateButton.IsEnabled = true;
@@ -64,13 +74,12 @@ public partial class TemplateCreatorDialog : Window
 
 	private void OnCreateClick(object? sender, RoutedEventArgs e)
 	{
-		if (background is null)
+		if (document.Background is null)
 			return;
 
-		//Ownership of the bitmap moves to the document, so the dialog must not dispose it on closing.
-		var result = background;
-		background = null;
-		Close(result);
+		//Ownership of the document moves to the caller, so the dialog must not dispose its assets on closing.
+		handedOver = true;
+		Close(document);
 	}
 
 	private void OnCancelClick(object? sender, RoutedEventArgs e) => Close(null);
@@ -78,8 +87,10 @@ public partial class TemplateCreatorDialog : Window
 	protected override void OnClosing(WindowClosingEventArgs e)
 	{
 		base.OnClosing(e);
-		//A bitmap nobody took ownership of must not leak.
-		background?.Dispose();
-		background = null;
+		Preview.Dispose();
+		//A document nobody took ownership of must not leak its bitmaps.
+		if (!handedOver)
+			foreach (var asset in document.Assets.Values)
+				asset.Bitmap.Dispose();
 	}
 }

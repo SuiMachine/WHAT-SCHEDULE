@@ -67,9 +67,15 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 			<NativeMenuItem Header="File" x:DataType="vm:MainWindowViewModel">
 				<NativeMenuItem.Menu>
 					<NativeMenu x:DataType="vm:MainWindowViewModel">
-						<NativeMenuItem Header="New..." Command="{Binding NewScheduleCommand}" Gesture="Ctrl+N" />
+						<NativeMenuItem Header="New">
+							<NativeMenuItem.Menu>
+								<NativeMenu x:DataType="vm:MainWindowViewModel">
+									<NativeMenuItem Header="Template creator..." Command="{Binding NewScheduleCommand}" Gesture="Ctrl+N" />
+									<NativeMenuItem Header="Import from PSD..." Click="OnImportPsdClick" />
+								</NativeMenu>
+							</NativeMenuItem.Menu>
+						</NativeMenuItem>
 						<NativeMenuItem Header="Load..." Command="{Binding LoadCommand}" Gesture="Ctrl+O" />
-						<NativeMenuItem Header="Import PSD..." Click="OnImportPsdClick" />
 						<NativeMenuItem Header="Save..." Command="{Binding SaveCommand}" Gesture="Ctrl+S" />
 						<NativeMenuItem Header="Export..." Command="{Binding ExportCommand}" Gesture="Ctrl+E" />
 						<NativeMenuItemSeparator />

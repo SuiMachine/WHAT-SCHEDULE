@@ -8,6 +8,8 @@ namespace WhatSchedule.Controls.Dialogs
 {
 	public class PrivacyInformationDialog : Window
 	{
+		//Normally I would want to use XAML, CS structure of Avalonia, but will leave it like this due to dynamic content.
+
 		public PrivacyInformationDialog()
 		{
 			Title = "Privacy Information";

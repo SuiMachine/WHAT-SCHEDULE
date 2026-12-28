@@ -76,24 +76,16 @@ public partial class MainWindowViewModel : ObservableObject
 	private async Task NewScheduleAsync()
 	{
 		var provider = StorageProvider;
-		if (provider is null)
+		var owner = OwnerWindow;
+		if (provider is null || owner is null)
 			return;
 
-		IReadOnlyList<IStorageFile>? file = await provider.OpenFilePickerAsync(new FilePickerOpenOptions
-		{
-			Title = "Open background image",
-			AllowMultiple = false,
-			FileTypeFilter = [new FilePickerFileType("Image files") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp"] }],
-		});
-
-		if (file is null || file.Count == 0 || file[0] is null)
+		//The template creator picks the background; it will also host the template generator once it exists.
+		var background = await TemplateCreatorDialog.ShowAsync(owner, provider);
+		if (background is null)
 			return;
 
-		var bitmap = SKBitmap.Decode(await file[0].OpenReadAsync());
-		if (bitmap is null)
-			return;
-
-		Document.PrepareNewWithBackground(bitmap);
+		Document.PrepareNewWithBackground(background);
 	}
 
 	[RelayCommand]

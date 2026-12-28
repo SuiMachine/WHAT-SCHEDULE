@@ -29,6 +29,10 @@ internal sealed class KeyBinds
 	//An action already listening for the same keys loses its bind, so one press never runs two commands.
 	public void SetBind(KeyBind.KeyAction action, KeyBind bind)
 	{
+		//Reserved keys belong to the window itself; a bind on one is refused outright.
+		if (bind.IsBound && KeyBind.IsReservedKey(bind.Key))
+			return;
+
 		if (bind.IsBound)
 		{
 			foreach (var other in allActions)
@@ -118,5 +122,11 @@ internal sealed class KeyBinds
 	{
 		Undo ??= new() { Key = Key.Z, Modifiers = KeyModifiers.Control };
 		Redo ??= new() { Key = Key.Y, Modifiers = KeyModifiers.Control };
+
+		//A bind saved by an older version may sit on a key that is reserved now; it comes back unbound.
+		if (KeyBind.IsReservedKey(Undo.Key))
+			Undo = new();
+		if (KeyBind.IsReservedKey(Redo.Key))
+			Redo = new();
 	}
 }

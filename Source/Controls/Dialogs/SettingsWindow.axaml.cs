@@ -128,6 +128,11 @@ namespace WhatSchedule.Controls.Dialogs
 
 			if (e.Key == Key.Escape)
 				capturing = null;
+			else if (KeyBind.IsReservedKey(e.Key))
+			{
+				e.Handled = true;
+				return;
+			}
 			else
 			{
 				binds.SetBind(action, e.Key is Key.Back or Key.Delete ? new KeyBind() : new KeyBind { Key = e.Key, Modifiers = e.KeyModifiers });

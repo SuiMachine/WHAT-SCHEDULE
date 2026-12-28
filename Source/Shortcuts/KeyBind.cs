@@ -56,8 +56,15 @@ internal sealed class KeyBind
 
 	public KeyBind Duplicate() => new() { Key = Key, Modifiers = Modifiers };
 
-	public static bool IsModifierKey(Key key) => key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl
-		or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
+	private static readonly Key[] modifierKeys =
+	[
+		Key.LeftShift, Key.RightShift, Key.LeftCtrl, Key.RightCtrl,
+		Key.LeftAlt, Key.RightAlt, Key.LWin, Key.RWin,
+	];
+	public static bool IsModifierKey(Key key) => modifierKeys.Contains(key);
+
+	private static readonly Key[] reservedKeys = [Key.Escape, Key.Left, Key.Right, Key.Up, Key.Down];
+	public static bool IsReservedKey(Key key) => reservedKeys.Contains(key);
 
 	//A bare modifier key is no gesture on its own, so such a bind shows no shortcut in the menu.
 	public KeyGesture? ToGesture() => IsBound && !IsModifierKey(Key) ? new KeyGesture(Key, Modifiers) : null;

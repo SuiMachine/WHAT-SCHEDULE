@@ -48,11 +48,6 @@ public class PreviewCanvas : Control, IDisposable
 
 	private ScheduleFilter displayFilter;
 
-	/// <summary>
-	/// The display filter chosen in the menu: "Streaming" and "Taking a break" keep one activity's elements
-	/// out, "Final" keeps out what the week's plan doesn't use on each day (see <see cref="ScheduleFilter"/>),
-	/// "None" shows everything. Display-only: exports render the whole document.
-	/// </summary>
 	public ScheduleFilter DisplayFilter
 	{
 		get => displayFilter;
@@ -684,9 +679,9 @@ public class PreviewCanvas : Control, IDisposable
 			return;
 
 		activeDrag = drag;
-		//A 9-slice image is drawn whole, so it never crops; Control shows what the crop hides on other images.
+		//A 9-slice or tiled image is drawn whole, so it never crops; Control shows what the crop hides on other images.
 		Selection.ShowCropBounds = drag is ElementCropDrag ||
-			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement and not NineSliceImageElement);
+			(e.KeyModifiers.HasFlag(KeyModifiers.Control) && Selection.SelectedElement is ImageElement and not NineSliceImageElement and not TiledImageElement);
 		e.Pointer.Capture(this);
 		Cursor = drag.Cursor;
 		InvalidateVisual();
@@ -702,10 +697,6 @@ public class PreviewCanvas : Control, IDisposable
 
 		if (Surface.Bitmap is not null)
 		{
-			//While a mask is being edited, only the mask responds: vertices drag, a double-click or a Ctrl+click
-			//on an edge grows a new vertex there, Ctrl+click on a vertex drops it (keeping at least a triangle,
-			//since fewer than three vertices would clip nothing), the interior moves the whole polygon, and
-			//everything else pans — the elements underneath sit still.
 			if (MaskEditGroup is { } editing)
 			{
 				if (MaskLayer.HitTestVertex(position, editing, imageRect, Viewport.Scale) is { } vertex)
@@ -751,8 +742,8 @@ public class PreviewCanvas : Control, IDisposable
 			if (Selection.SelectedElement is not null && Selection.HitTestHandle(position, imageRect, Viewport.Scale) is { } corner)
 				return new ElementScaleDrag(this, corner);
 
-			//Control and an edge of the selection crops the image instead of scaling it; a 9-slice image is drawn whole, so it never crops.
-			if (Selection.SelectedElement is ImageElement and not NineSliceImageElement && modifiers.HasFlag(KeyModifiers.Control) &&
+			//Control and an edge of the selection crops the image instead of scaling it; a 9-slice or tiled image is drawn whole, so it never crops.
+			if (Selection.SelectedElement is ImageElement && ((ImageElement)Selection.SelectedElement).AllowForCropping && modifiers.HasFlag(KeyModifiers.Control) &&
 				Selection.HitTestEdge(position, imageRect, Viewport.Scale) is { } edge)
 				return new ElementCropDrag(this, edge);
 

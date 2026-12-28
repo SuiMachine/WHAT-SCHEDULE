@@ -167,8 +167,12 @@ internal sealed class CanvasMenus
 		var addNineSliceImage = new MenuItem { Header = "Create a 9-slice image..." };
 		addNineSliceImage.Click += async (_, _) => await AddNineSliceImageAsync(contextMenuPosition);
 
+		var addTiledImage = new MenuItem { Header = "Create a tiled image..." };
+		addTiledImage.Click += async (_, _) => await AddTiledImageAsync(contextMenuPosition);
+
 		createImage.Items.Add(addImageAsset);
 		createImage.Items.Add(addNineSliceImage);
+		createImage.Items.Add(addTiledImage);
 
 		menu.Items.Add(addLabel);
 		menu.Items.Add(createImage);
@@ -245,6 +249,22 @@ internal sealed class CanvasMenus
 		await EditNineSliceAsync(element);
 	}
 
+	public async Task AddTiledImageAsync(SKPoint position)
+	{
+		var document = canvas.Document;
+		if (document is null || document.Width <= 0 || document.Height <= 0)
+			return;
+
+		if (TopLevel.GetTopLevel(canvas) is not Window window)
+			return;
+
+		var assetId = await AssetsManagerDialog.PickAssetAsync(window, document);
+		if (assetId is null)
+			return;
+
+		document.Add(new TiledImageElement(document, assetId, position), true);
+	}
+
 	public async Task EditNineSliceAsync(NineSliceImageElement element)
 	{
 		var document = canvas.Document;
@@ -270,9 +290,9 @@ internal sealed class CanvasMenus
 		if (assetId is null || assetId == element.AssetId)
 			return;
 
-		//A 9-slice image always slices its whole bitmap, so replacing its asset never crops it and needs no warning.
-		var fit = element.MeasureBitmapFit(document.Assets[assetId].Bitmap);
-		if (fit != BitmapFit.Same && element is not NineSliceImageElement)
+		//While this is unlikely to happen in the future, we check whatever we replace image's bitmap with a different size and the component needs to crop it
+		BitmapFit fit = element.MeasureBitmapFit(document.Assets[assetId].Bitmap);
+		if (fit != BitmapFit.Same && element.UseCroppingOnSizeChange)
 		{
 			var relation = fit == BitmapFit.Taller ? "taller than" : "wider than";
 			var cropped = fit == BitmapFit.Taller ? "from the top and bottom" : "from the left and right sides";
@@ -281,7 +301,7 @@ internal sealed class CanvasMenus
 				return;
 		}
 
-		var before = element.CaptureState();
+		CanvasElement.ElementState before = element.CaptureState();
 		element.RetargetAsset(assetId);
 		document.RecordStateChange(element, before, "Replace Image");
 		//RecordStateChange only files the undo entry; the redraw happens through Changed, which marks the surface dirty.

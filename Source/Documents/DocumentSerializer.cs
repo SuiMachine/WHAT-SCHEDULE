@@ -300,6 +300,7 @@ namespace WhatSchedule.Documents
 					FlipX = label.FlipX,
 					FlipY = label.FlipY
 				},
+				TiledImageElement tiled => FillTiledData(tiled),
 				NineSliceImageElement nineSlice => FillNineSliceData(nineSlice),
 				ImageElement image => FillImageData(new ImageElement.ImageElementData(), image),
 				_ => throw new NotSupportedException($"Cannot save {element.GetType().Name} elements.")
@@ -317,6 +318,14 @@ namespace WhatSchedule.Documents
 			if (element.Anchor is { } anchor)
 				data.Anchor = ToData(anchor);
 
+			return data;
+		}
+
+		/// <summary>Saves a tiled image: everything a plain image keeps, plus its tile scale.</summary>
+		private static TiledImageElement.TiledImageElementData FillTiledData(TiledImageElement tiled)
+		{
+			var data = FillImageData(new TiledImageElement.TiledImageElementData(), tiled);
+			data.TileScale = tiled.TileScale;
 			return data;
 		}
 
@@ -463,6 +472,16 @@ namespace WhatSchedule.Documents
 						};
 						break;
 					}
+				case TiledImageElement.TiledImageElementData tiled:
+					{
+						var restored = new TiledImageElement(document, ResolveImageAssetId(document, tiled, data.Name), ToSKPoint(position))
+						{
+							TileScale = Math.Clamp(tiled.TileScale ?? 1f, TiledImageElement.MinTileScale, TiledImageElement.MaxTileScale)
+						};
+						RestoreImageProperties(restored, tiled);
+						element = restored;
+						break;
+					}
 				case NineSliceImageElement.NineSliceImageElementData nineSlice:
 					{
 						var restored = new NineSliceImageElement(document, ResolveImageAssetId(document, nineSlice, data.Name), ToSKPoint(position))
@@ -569,6 +588,7 @@ namespace WhatSchedule.Documents
 				CanvasElement.ElementData data = kind switch
 				{
 					LabelElement.LabelElementData.KindName => new LabelElement.LabelElementData(),
+					TiledImageElement.TiledImageElementData.KindName => new TiledImageElement.TiledImageElementData(),
 					NineSliceImageElement.NineSliceImageElementData.KindName => new NineSliceImageElement.NineSliceImageElementData(),
 					ImageElement.ImageElementData.KindName => new ImageElement.ImageElementData(),
 					GroupElement.GroupElementData.KindName => new GroupElement.GroupElementData(),

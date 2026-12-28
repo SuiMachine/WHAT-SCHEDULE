@@ -18,6 +18,9 @@ public sealed class NineSliceImageElement : ImageElement
 
 	public float ChunkScale { get; set; } = 1f;
 
+	public override bool UseCroppingOnSizeChange => false;
+	public override bool AllowForCropping => false;
+
 	public NineSliceImageElement(Document document, string assetId, SKPoint position) : base(document, assetId, position)
 	{
 	}

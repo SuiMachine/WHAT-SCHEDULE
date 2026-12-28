@@ -100,6 +100,7 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 						<NativeMenuItem Header="Create a label..." Click="OnAddLabelClick" />
 						<NativeMenuItem Header="Create an image..." Click="OnAddImageFromAssetClick" />
 						<NativeMenuItem Header="Create a 9-slice image..." Click="OnAddNineSliceImageClick" />
+						<NativeMenuItem Header="Create a tiled image..." Click="OnAddTiledImageClick" />
 					</NativeMenu>
 				</NativeMenuItem.Menu>
 			</NativeMenuItem>

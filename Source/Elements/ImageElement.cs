@@ -93,15 +93,11 @@ namespace WhatSchedule.Elements
 
 		/// <summary>How far the drop shadow is displaced, in document pixels.</summary>
 		public SKPoint ShadowOffset { get; set; } = new(3f, 3f);
-
-		/// <summary>The color the image is tinted with; alpha 0 disables the tint.</summary>
 		public SKColor TintColor { get; set; }
-
-		/// <summary>How the tint color is combined with the image.</summary>
 		public SKBlendMode TintMode { get; set; } = SKBlendMode.SrcIn;
-
-		/// <summary>How the image is composited onto the content below it on the canvas.</summary>
 		public SKBlendMode BlendMode { get; set; } = SKBlendMode.SrcOver;
+		public virtual bool UseCroppingOnSizeChange => true;
+		public virtual bool AllowForCropping => true;
 
 		/// <summary>Creates an image element drawing the asset <paramref name="assetId"/> names in <paramref name="document"/>, sized to the asset's bitmap.</summary>
 		public ImageElement(Document document, string assetId, SKPoint position)

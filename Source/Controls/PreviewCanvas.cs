@@ -376,7 +376,6 @@ public class PreviewCanvas : Control, IDisposable
 		}
 	}
 
-	/// <summary>Reverts the last change recorded on the document, which the window's rebindable undo shortcut calls.</summary>
 	public void Undo()
 	{
 		//Undo would rewrite the edited group mid-session, so the session settles as its own entry first.
@@ -385,7 +384,6 @@ public class PreviewCanvas : Control, IDisposable
 			document.History.Undo(document);
 	}
 
-	/// <summary>Re-applies the change undo took away, which the window's rebindable redo shortcut calls.</summary>
 	public void Redo()
 	{
 		EndMaskEdit();
@@ -459,11 +457,6 @@ public class PreviewCanvas : Control, IDisposable
 		return true;
 	}
 
-	/// <summary>
-	/// Points every image in the pasted tree at an asset of <paramref name="target"/>: one already there keeps its id,
-	/// one missing is re-registered from the tree's own document. The mapping is remembered per source asset, so
-	/// repeated pastes share one re-registered asset instead of stacking copies.
-	/// </summary>
 	private void RemapAssets(CanvasElement element, Document target)
 	{
 		if (element is ImageElement image && !target.Assets.ContainsKey(image.AssetId))
@@ -487,10 +480,6 @@ public class PreviewCanvas : Control, IDisposable
 		}
 	}
 
-	/// <summary>
-	/// Enters the group's mask editing mode: a mask covering the group's content is created when it had none,
-	/// and the mask's handles replace the selection on the canvas. Leaving the mode records the session as one undo entry.
-	/// </summary>
 	internal void StartMaskEdit(GroupElement group)
 	{
 		var document = Document;
@@ -524,7 +513,6 @@ public class PreviewCanvas : Control, IDisposable
 		InvalidateVisual();
 	}
 
-	/// <summary>Leaves the mask editing mode, recording the whole session as one undo entry when the group changed during it.</summary>
 	internal void EndMaskEdit()
 	{
 		if (MaskEditGroup is not { } group)
@@ -756,8 +744,6 @@ public class PreviewCanvas : Control, IDisposable
 				var target = ResolveSelection(hit, clickCount >= 2);
 				Selection.SelectedElement = target;
 
-				//A locked element selects — its inspector can still be edited — but it does not follow
-				//the pointer: pressing it pans the view instead. Unlock it in the hierarchy's row menu.
 				return target.IsLocked ? new PanDrag(this, position) : new ElementMoveDrag(this, target, position);
 			}
 		}
@@ -771,11 +757,6 @@ public class PreviewCanvas : Control, IDisposable
 		return new PanDrag(this, position);
 	}
 
-	/// <summary>
-	/// What a canvas click selects: a plain click selects the outermost group around the hit element
-	/// (the element itself when ungrouped), a double click drills into the group and selects the hit
-	/// element directly, and once drilled in, plain clicks keep picking elements inside that group.
-	/// </summary>
 	private CanvasElement ResolveSelection(CanvasElement hit, bool drillIn)
 	{
 		if (drillIn)

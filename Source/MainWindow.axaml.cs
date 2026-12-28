@@ -1,10 +1,12 @@
 // Copyright (C) 2026 Sui_VT
 // Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.org/licenses/>.
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using SkiaSharp;
 using System.Diagnostics;
 using WhatSchedule.Controls.Dialogs;
@@ -57,18 +59,16 @@ public partial class MainWindow : Window
 
 	//The window has no system title bar (WindowDecorations="BorderOnly"), so the custom one in MainWindow.axaml moves,
 	//minimizes, maximizes and closes the window instead.
-
-	/// <summary>Starts dragging the window from the custom title bar.</summary>
 	private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
 	{
 		if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
 			BeginMoveDrag(e);
 	}
 
-	/// <summary>Maximizes or restores the window when the title bar is double-tapped, ignoring taps on the caption buttons.</summary>
 	private void OnTitleBarDoubleTapped(object? sender, TappedEventArgs e)
 	{
-		if (e.Source is Button)
+		//The tap's source is the glyph or the button's template border, never the button itself, so walk up the visual tree.
+		if ((e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null)
 			return;
 
 		SetMaximized(WindowState != WindowState.Maximized);

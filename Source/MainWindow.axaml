@@ -42,7 +42,8 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 		<Style Selector="Button.windowButton:pointerover /template/ Border#Hover">
 			<Setter Property="Background" Value="#22FFFFFF" />
 		</Style>
-		<Style Selector="Button.windowButton:pressed /template/ Border#Hover">
+		<!--The pressed highlight of the caption buttons; CaptionButton sets the :armed pseudoclass while held.-->
+		<Style Selector="Button.windowButton:armed /template/ Border#Hover">
 			<Setter Property="Background" Value="#14FFFFFF" />
 		</Style>
 		<Style Selector="Button.closeButton:pointerover /template/ Border#Hover">
@@ -125,9 +126,9 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 		</NativeMenu>
 	</NativeMenu.Menu>
 
-	<!--Renders the window's NativeMenu inside the window on platforms without a system menu bar (Windows, Linux).-->
+	<!--The custom title hack job-->
+	<!--Hide title bar, create something that looks like it and try to replicate its behavior-->
 	<DockPanel LastChildFill="True">
-		<!--The custom title bar: dragging it moves the window, double-tapping maximizes or restores it.-->
 		<Border x:Name="TitleBar" DockPanel.Dock="Top" Height="32"
 				Background="{x:Static app:ThemeDefinition.RulerBackground}"
 				PointerPressed="OnTitleBarPressed" DoubleTapped="OnTitleBarDoubleTapped">
@@ -136,15 +137,15 @@ Licensed under the GNU GPL v3.0 or later - see LICENSE.md or <https://www.gnu.or
 						   Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
 						   Foreground="{x:Static app:ThemeDefinition.RulerLabel}" />
 				<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Stretch">
-					<Button Classes="windowButton" Click="OnMinimizeClick">
+					<controls:CaptionButton Classes="windowButton" Click="OnMinimizeClick">
 						<Path Width="10" Height="10" Stroke="#FFFFFFFF" StrokeThickness="1" Data="M0.5,4.5 L9.5,4.5" />
-					</Button>
-					<Button Classes="windowButton" Click="OnMaximizeClick">
+					</controls:CaptionButton>
+					<controls:CaptionButton Classes="windowButton" Click="OnMaximizeClick">
 						<Path x:Name="MaximizeGlyph" Width="10" Height="10" Stroke="#FFFFFFFF" StrokeThickness="1" Data="M0.5,0.5 L9.5,0.5 L9.5,9.5 L0.5,9.5 Z" />
-					</Button>
-					<Button Classes="windowButton closeButton" Click="OnCloseClick">
+					</controls:CaptionButton>
+					<controls:CaptionButton Classes="windowButton closeButton" Click="OnCloseClick">
 						<Path Width="10" Height="10" Stroke="#FFFFFFFF" StrokeThickness="1" Data="M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5" />
-					</Button>
+					</controls:CaptionButton>
 				</StackPanel>
 			</Grid>
 		</Border>

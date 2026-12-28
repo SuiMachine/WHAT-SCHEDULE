@@ -29,15 +29,19 @@ public sealed class TemplateSettings
 	/// <summary>The display name of the background asset.</summary>
 	public string BackgroundName { get; set; } = "Background";
 
-	/// <summary>The canvas-sized background: the picked image drawn over the whole canvas, or null while none
-	/// is picked. Stretching to fill is the only fit for now; the background section gains its fit setting later.</summary>
-	public SKBitmap? BuildBackground()
+	/// <summary>The canvas-sized background: the picked image drawn over the whole canvas, or plain black
+	/// while none is picked — the empty canvas the preview shows at the selected resolution. Stretching
+	/// to fill is the only fit for now; the background section gains its fit setting later.</summary>
+	public SKBitmap BuildBackground()
 	{
-		if (Background is null)
-			return null;
-
 		var composite = new SKBitmap(Width, Height);
 		using var canvas = new SKCanvas(composite);
+		if (Background is null)
+		{
+			canvas.Clear(SKColors.Black);
+			return composite;
+		}
+
 		using var image = SKImage.FromBitmap(Background);
 		using var paint = new SKPaint { IsAntialias = true };
 		canvas.DrawImage(image, new SKRect(0, 0, Width, Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);

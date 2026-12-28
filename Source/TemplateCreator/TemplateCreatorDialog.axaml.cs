@@ -61,6 +61,8 @@ public partial class TemplateCreatorDialog : Window
 		StepHost.PageTransition = new PageSlide(TimeSpan.FromMilliseconds(200), PageSlide.SlideAxis.Horizontal);
 		Preview.Document = document;
 		ShowMenu();
+		//The preview shows the black empty canvas at the default resolution from the start.
+		ApplySettings();
 	}
 
 	/// <summary>Shows the dialog; returns the configured template document, or null when the user cancels.</summary>
@@ -272,21 +274,13 @@ public partial class TemplateCreatorDialog : Window
 	}
 
 	/// <summary>Rebuilds the scratch document's background from the settings: a canvas-sized composite of the
-	/// picked image, or no background while none is picked. The replaced composite is disposed.</summary>
+	/// picked image, or the black empty canvas while none is picked. The replaced bitmap is disposed.
+	/// Create stays disabled until an image is actually picked.</summary>
 	private void ApplySettings()
 	{
 		var previousId = document.BackgroundAssetId;
-		var composite = settings.BuildBackground();
-		if (composite is null)
-		{
-			document.BackgroundAssetId = null;
-			CreateButton.IsEnabled = false;
-		}
-		else
-		{
-			document.SetBackgroundAsset(composite, "Background");
-			CreateButton.IsEnabled = true;
-		}
+		document.SetBackgroundAsset(settings.BuildBackground(), "Background");
+		CreateButton.IsEnabled = settings.Background is not null;
 
 		if (previousId is not null && document.Assets.TryGetValue(previousId, out var previous) && document.RemoveAsset(previousId))
 			previous.Bitmap.Dispose();

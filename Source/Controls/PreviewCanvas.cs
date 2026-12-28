@@ -9,7 +9,6 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform.Storage;
 using SkiaSharp;
-using System.Linq;
 using WhatSchedule.Controls.ContextMenus;
 using WhatSchedule.Documents;
 using WhatSchedule.Elements;
@@ -38,9 +37,15 @@ public class PreviewCanvas : Control, IDisposable
 	internal CanvasMenus Menus { get; }
 
 	/// <summary>The content area of the control, i.e. everything right of and below the rulers.</summary>
-	internal Rect ContentRect => new(ThemeDefinition.RulerThickness, ThemeDefinition.RulerThickness,
-		Math.Max(0, Bounds.Width - ThemeDefinition.RulerThickness),
-		Math.Max(0, Bounds.Height - ThemeDefinition.RulerThickness));
+	internal Rect ContentRect
+	{
+		get
+		{
+			return new(ThemeDefinition.RulerThickness, ThemeDefinition.RulerThickness,
+				Math.Max(0, Bounds.Width - ThemeDefinition.RulerThickness),
+				Math.Max(0, Bounds.Height - ThemeDefinition.RulerThickness));
+		}
+	}
 
 	internal Size DocumentSize => Document is { } document ? new Size(document.Width, document.Height) : default;
 
@@ -153,10 +158,6 @@ public class PreviewCanvas : Control, IDisposable
 	/// <summary>Raised after the mask editing mode started or ended, so the inspector's mask rows can switch their buttons.</summary>
 	internal event Action? MaskEditChanged;
 
-	/// <summary>
-	/// Waits for the next left click on the canvas and the color it lands on, showing the sampling cursor until
-	/// then; null when the click samples nothing (no document) or Escape cancels the sampling.
-	/// </summary>
 	internal Task<SKColor?> SampleCanvasColor()
 	{
 		if (colorSample is { } pending)
@@ -177,7 +178,6 @@ public class PreviewCanvas : Control, IDisposable
 		return colorSample.Task;
 	}
 
-	/// <summary>Ends the color sampling, handing <paramref name="sampled"/> to the awaiting picker; null cancels it.</summary>
 	private void FinishColorSample(SKColor? sampled)
 	{
 		if (colorSample is not { } pending)

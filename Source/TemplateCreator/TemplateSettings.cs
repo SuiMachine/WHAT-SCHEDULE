@@ -38,6 +38,9 @@ public sealed class TemplateSettings
 	/// <summary>The vertical shift of the tiling origin in pixels; positive moves the pattern down, negative up.</summary>
 	public int TileOffsetY { get; set; }
 
+	/// <summary>The ids of the enabled effect presets; they composite over the background in preset order.</summary>
+	public HashSet<string> EnabledEffectIds { get; } = new();
+
 	/// <summary>The canvas-sized background: black, with the picked image placed per the scale mode —
 	/// stretched over the whole canvas, scaled to fill it with the overflow cropped, or tiled at its own size.</summary>
 	public SKBitmap BuildBackground()
@@ -74,6 +77,17 @@ public sealed class TemplateSettings
 				break;
 			default:
 				throw new ArgumentOutOfRangeException(nameof(ScaleMode));
+		}
+
+		//The enabled effects composite over the placed background in preset order, each stretched over the whole canvas.
+		foreach (var preset in TemplateEffects.Presets)
+		{
+			if (!EnabledEffectIds.Contains(preset.Id) || TemplateEffects.GetBitmap(preset) is not { } effect)
+				continue;
+
+			using var effectImage = SKImage.FromBitmap(effect);
+			using var effectPaint = new SKPaint { IsAntialias = true, BlendMode = preset.BlendMode };
+			canvas.DrawImage(effectImage, new SKRect(0, 0, Width, Height), sampling, effectPaint);
 		}
 
 		return composite;

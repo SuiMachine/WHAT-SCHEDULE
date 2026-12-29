@@ -368,6 +368,7 @@ public partial class TemplateCreatorDialog : Window
 		};
 
 		backgroundWarningRow = WarningRow();
+		var effectsPanel = EffectsPanel();
 		return new StackPanel
 		{
 			Spacing = 8,
@@ -385,8 +386,52 @@ public partial class TemplateCreatorDialog : Window
 				tileOffsetPanel,
 				backgroundInfo,
 				backgroundWarningRow,
+				effectsPanel,
 			},
 		};
+	}
+
+	/// <summary>The effects group of the background section: one toggle per loadable preset, hidden entirely
+	/// while no preset assets are provided.</summary>
+	private StackPanel EffectsPanel()
+	{
+		var toggles = new StackPanel { Spacing = 4 };
+		foreach (var preset in TemplateEffects.Presets)
+		{
+			if (TemplateEffects.GetBitmap(preset) is null)
+				continue;
+
+			var toggle = new CheckBox
+			{
+				Content = preset.Name,
+				IsChecked = settings.EnabledEffectIds.Contains(preset.Id),
+			};
+			toggle.IsCheckedChanged += (_, _) => OnEffectToggled(preset.Id, toggle.IsChecked == true);
+			toggles.Children.Add(toggle);
+		}
+
+		var panel = new StackPanel { Spacing = 4 };
+		if (toggles.Children.Count > 0)
+		{
+			panel.Children.Add(new TextBlock
+			{
+				Text = "Effects:",
+				FontSize = 12,
+				Foreground = ThemeDefinition.RulerTick,
+				Margin = new Thickness(0, 4, 0, 0),
+			});
+			panel.Children.Add(toggles);
+		}
+		return panel;
+	}
+
+	private void OnEffectToggled(string presetId, bool enabled)
+	{
+		if (enabled)
+			settings.EnabledEffectIds.Add(presetId);
+		else
+			settings.EnabledEffectIds.Remove(presetId);
+		ApplySettings();
 	}
 
 	/// <summary>The warning row of the background section: the icon and the message, hidden while the pick

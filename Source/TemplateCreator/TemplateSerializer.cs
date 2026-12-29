@@ -40,6 +40,10 @@ public static class TemplateSerializer
 			data.Settings.TileOffsetX = settings.TileOffsetX;
 		if (settings.TileOffsetY != 0)
 			data.Settings.TileOffsetY = settings.TileOffsetY;
+		//Enabled effects are written in preset order; none enabled keeps the node unwritten.
+		var enabledEffects = TemplateEffects.Presets.Where(preset => settings.EnabledEffectIds.Contains(preset.Id)).Select(preset => preset.Id).ToList();
+		if (enabledEffects.Count > 0)
+			data.Settings.Effects = enabledEffects;
 		if (assets.Count > 0)
 			data.Assets = assets;
 
@@ -89,6 +93,11 @@ public static class TemplateSerializer
 			settings.TileOffsetX = offsetX;
 		if (data.Settings?.TileOffsetY is { } offsetY)
 			settings.TileOffsetY = offsetY;
+		//Ids of presets that no longer exist are ignored, so older files keep loading.
+		if (data.Settings?.Effects is { } effectIds)
+			foreach (var id in effectIds)
+				if (TemplateEffects.Presets.Any(preset => preset.Id == id))
+					settings.EnabledEffectIds.Add(id);
 
 		//The assets load first, so the settings can resolve the entries they reference.
 		var assets = new Dictionary<string, (string Name, SKBitmap Bitmap)>();
@@ -169,6 +178,9 @@ public sealed class TemplateSettingsData
 
 	/// <summary>The vertical tiling offset in pixels; absent keeps zero.</summary>
 	public int? TileOffsetY { get; set; }
+
+	/// <summary>The ids of the enabled effect presets; absent keeps none enabled.</summary>
+	public List<string>? Effects { get; set; }
 }
 
 /// <summary>JSON shape of one stored image: the id settings reference, its display name and its pixels as base64 PNG.</summary>

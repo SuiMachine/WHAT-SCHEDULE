@@ -102,6 +102,8 @@ public static class ThemeDefinition
 	public static readonly ISolidColorBrush HandleFill = new ImmutableSolidColorBrush(Colors.White);
 	public static readonly ISolidColorBrush Guide = new ImmutableSolidColorBrush(0xFF00A2ED);
 	public static readonly ISolidColorBrush AboutHeader = new ImmutableSolidColorBrush(0xFF4CC2FF);
+	/// <summary>The amber of warnings, e.g. the template creator's background mismatch notice.</summary>
+	public static readonly ISolidColorBrush Warning = new ImmutableSolidColorBrush(0xFFFFC107);
 
 	public static readonly IPen RulerBorderPen = new Pen(Border, 1);
 	public static readonly IPen TickPen = new Pen(RulerTick, 1);

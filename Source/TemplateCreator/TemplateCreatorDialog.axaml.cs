@@ -9,6 +9,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using SkiaSharp;
 using WhatSchedule.Controls.Dialogs;
@@ -33,19 +35,22 @@ public partial class TemplateCreatorDialog : Window
 	/// <summary>The live controls of the showing section, rebuilt on every visit; null while another step shows.</summary>
 	private TextBox? backgroundPath;
 	private TextBlock? backgroundInfo;
+	private TextBlock? backgroundWarning;
+	private Grid? backgroundWarningRow;
 	private NumericUpDown? widthInput;
 	private NumericUpDown? heightInput;
 
 	/// <summary>The background section's texts, kept across visits so a rebuilt section shows the current state.</summary>
 	private string backgroundPathText = string.Empty;
 	private string backgroundInfoText = string.Empty;
+	private string backgroundWarningText = string.Empty;
 
-	/// <summary>The suggested canvas sizes: landscape and portrait pairs from Full HD up to 4K.</summary>
+	/// <summary>The suggested 16:9 canvas sizes, from Full HD up to 4K.</summary>
 	private static readonly (int Width, int Height)[] SuggestedResolutions =
 	[
-		(1920, 1080), (1080, 1920),
-		(2560, 1440), (1440, 2560),
-		(3840, 2160), (2160, 3840),
+		(1920, 1080),
+		(2560, 1440),
+		(3840, 2160),
 	];
 
 	//The XAML loader needs a public parameterless constructor; the dialog itself always opens through ShowAsync.
@@ -77,6 +82,8 @@ public partial class TemplateCreatorDialog : Window
 		StepHost.IsTransitionReversed = backwards;
 		backgroundPath = null;
 		backgroundInfo = null;
+		backgroundWarning = null;
+		backgroundWarningRow = null;
 		widthInput = null;
 		heightInput = null;
 
@@ -128,6 +135,8 @@ public partial class TemplateCreatorDialog : Window
 		StepHost.IsTransitionReversed = false;
 		backgroundPath = null;
 		backgroundInfo = null;
+		backgroundWarning = null;
+		backgroundWarningRow = null;
 		widthInput = null;
 		heightInput = null;
 
@@ -191,14 +200,6 @@ public partial class TemplateCreatorDialog : Window
 		widthInput = SizeInput(settings.Width);
 		heightInput = SizeInput(settings.Height);
 
-		var suggestions = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
-		foreach (var (width, height) in SuggestedResolutions)
-		{
-			var button = new Button { Content = $"{width}×{height}", Margin = new Thickness(2), FontSize = 12 };
-			button.Click += (_, _) => SetCanvasSize(width, height);
-			suggestions.Children.Add(button);
-		}
-
 		return new StackPanel
 		{
 			Spacing = 8,
@@ -206,14 +207,29 @@ public partial class TemplateCreatorDialog : Window
 			{
 				SizeRow("Width", widthInput),
 				SizeRow("Height", heightInput),
-				new TextBlock
-				{
-					Text = "Suggested resolutions:",
-					FontSize = 12,
-					Foreground = ThemeDefinition.RulerTick,
-					Margin = new Thickness(0, 4, 0, 0),
-				},
-				suggestions,
+				ResolutionGroup("Suggested resolutions (16:9):", SuggestedResolutions),
+			},
+		};
+	}
+
+	/// <summary>A labeled grid of resolution buttons, each applying its size when clicked.</summary>
+	private StackPanel ResolutionGroup(string label, (int Width, int Height)[] resolutions)
+	{
+		var grid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
+		foreach (var (width, height) in resolutions)
+		{
+			var button = new Button { Content = $"{width}×{height}", Margin = new Thickness(2), FontSize = 12 };
+			button.Click += (_, _) => SetCanvasSize(width, height);
+			grid.Children.Add(button);
+		}
+
+		return new StackPanel
+		{
+			Spacing = 4,
+			Children =
+			{
+				new TextBlock { Text = label, FontSize = 12, Foreground = ThemeDefinition.RulerTick },
+				grid,
 			},
 		};
 	}
@@ -275,7 +291,8 @@ public partial class TemplateCreatorDialog : Window
 
 	/// <summary>Rebuilds the scratch document's background from the settings: a canvas-sized composite of the
 	/// picked image, or the black empty canvas while none is picked. The replaced bitmap is disposed.
-	/// Create stays disabled until an image is actually picked.</summary>
+	/// Create stays disabled until an image is actually picked. The background warning follows the pick
+	/// against the canvas size.</summary>
 	private void ApplySettings()
 	{
 		var previousId = document.BackgroundAssetId;
@@ -284,6 +301,8 @@ public partial class TemplateCreatorDialog : Window
 
 		if (previousId is not null && document.Assets.TryGetValue(previousId, out var previous) && document.RemoveAsset(previousId))
 			previous.Bitmap.Dispose();
+
+		UpdateBackgroundWarning();
 	}
 
 	/// <summary>The background section: the image composited onto the canvas.</summary>
@@ -317,6 +336,7 @@ public partial class TemplateCreatorDialog : Window
 		Grid.SetColumn(browseButton, 1);
 		pathRow.Children.Add(browseButton);
 
+		backgroundWarningRow = WarningRow();
 		return new StackPanel
 		{
 			Spacing = 8,
@@ -331,8 +351,57 @@ public partial class TemplateCreatorDialog : Window
 				},
 				pathRow,
 				backgroundInfo,
+				backgroundWarningRow,
 			},
 		};
+	}
+
+	/// <summary>The warning row of the background section: the icon and the message, hidden while the pick
+	/// matches the canvas. The icon loads from the assets once provided; until then the row is text alone.</summary>
+	private Grid WarningRow()
+	{
+		var row = new Grid
+		{
+			ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+			IsVisible = backgroundWarningText.Length > 0,
+		};
+
+		if (WarningIcon() is { } icon)
+			row.Children.Add(icon);
+
+		backgroundWarning = new TextBlock
+		{
+			Text = backgroundWarningText,
+			FontSize = 12,
+			TextWrapping = TextWrapping.Wrap,
+			Foreground = ThemeDefinition.Warning,
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		Grid.SetColumn(backgroundWarning, 1);
+		row.Children.Add(backgroundWarning);
+		return row;
+	}
+
+	/// <summary>The warning icon, loaded from the assets once the file is provided; null until then.</summary>
+	private static Image? WarningIcon()
+	{
+		try
+		{
+			using var stream = AssetLoader.Open(new Uri("avares://WhatSchedule/Assets/Icons/warning.png"));
+			return new Image
+			{
+				Source = new Bitmap(stream),
+				Width = 16,
+				Height = 16,
+				VerticalAlignment = VerticalAlignment.Top,
+				Margin = new Thickness(0, 2, 6, 0),
+			};
+		}
+		catch (Exception)
+		{
+			//The icon asset is not registered yet; the warning shows as text alone until it is.
+			return null;
+		}
 	}
 
 	/// <summary>The Save/Load section: persisting the template being edited as a .wtemplate file.</summary>
@@ -405,6 +474,35 @@ public partial class TemplateCreatorDialog : Window
 			backgroundPath.Text = path;
 		if (backgroundInfo is not null)
 			backgroundInfo.Text = info;
+	}
+
+	/// <summary>Recomputes the background warning from the pick and the canvas size, and updates the live
+	/// row when the background section is showing.</summary>
+	private void UpdateBackgroundWarning()
+	{
+		backgroundWarningText = BackgroundWarning() ?? string.Empty;
+		if (backgroundWarningRow is null)
+			return;
+
+		backgroundWarningRow.IsVisible = backgroundWarningText.Length > 0;
+		if (backgroundWarning is not null)
+			backgroundWarning.Text = backgroundWarningText;
+	}
+
+	/// <summary>The warning for the current pick against the canvas size: null when they match exactly or
+	/// nothing is picked. Cross-multiplication compares the aspect ratios exactly, without floating point.</summary>
+	private string? BackgroundWarning()
+	{
+		if (settings.Background is not { } background)
+			return null;
+
+		if (background.Width == settings.Width && background.Height == settings.Height)
+			return null;
+
+		var sameAspect = (long)background.Width * settings.Height == (long)background.Height * settings.Width;
+		return sameAspect
+			? $"Resolution mismatch: the image is {background.Width}×{background.Height}, the canvas is {settings.Width}×{settings.Height}. It will be scaled to fit."
+			: $"Aspect ratio mismatch: the image is {background.Width}×{background.Height}, the canvas is {settings.Width}×{settings.Height}. It will be stretched to fit.";
 	}
 
 	private async void OnSaveClick(object? sender, RoutedEventArgs e)

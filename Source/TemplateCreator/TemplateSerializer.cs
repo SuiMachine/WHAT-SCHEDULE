@@ -161,10 +161,8 @@ public sealed class TemplateData
 /// <summary>The creator's settings; each image setting names the assets entry it references.</summary>
 public sealed class TemplateSettingsData
 {
-	/// <summary>The canvas width in pixels; absent keeps the creator's default.</summary>
 	public int? Width { get; set; }
 
-	/// <summary>The canvas height in pixels; absent keeps the creator's default.</summary>
 	public int? Height { get; set; }
 
 	/// <summary>The id of the assets entry the background image setting references.</summary>
@@ -173,10 +171,8 @@ public sealed class TemplateSettingsData
 	/// <summary>The background scale mode by name; absent keeps the default (stretch).</summary>
 	public string? ScaleMode { get; set; }
 
-	/// <summary>The horizontal tiling offset in pixels; absent keeps zero.</summary>
 	public int? TileOffsetX { get; set; }
 
-	/// <summary>The vertical tiling offset in pixels; absent keeps zero.</summary>
 	public int? TileOffsetY { get; set; }
 
 	/// <summary>The ids of the enabled effect presets; absent keeps none enabled.</summary>

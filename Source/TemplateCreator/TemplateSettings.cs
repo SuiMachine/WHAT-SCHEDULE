@@ -9,33 +9,15 @@ namespace WhatSchedule.TemplateCreator;
 /// Further sections add their settings here as they are built.</summary>
 public sealed class TemplateSettings
 {
-	/// <summary>The smallest canvas side the creator accepts.</summary>
-	public const int MinCanvasSize = 1;
-
-	/// <summary>The largest canvas side the creator accepts; beyond it a composite would allocate an unreasonable bitmap.</summary>
-	public const int MaxCanvasSize = 16384;
-
-	/// <summary>The canvas width in pixels; the document setting drives the canvas, not the background image.</summary>
+	public const int MinCanvasSize = 720;
+	public const int MaxCanvasSize = 7680;
 	public int Width { get; set; } = 1920;
-
-	/// <summary>The canvas height in pixels.</summary>
 	public int Height { get; set; } = 1080;
-
-	/// <summary>The picked background image in its original resolution. The document carries a canvas-sized
-	/// composite of it, so repeated size changes always resample from this original rather than from an
-	/// already scaled copy.</summary>
 	public SKBitmap? Background { get; set; }
 
-	/// <summary>The display name of the background asset.</summary>
 	public string BackgroundName { get; set; } = "Background";
-
-	/// <summary>How the background image is placed on the canvas.</summary>
 	public BackgroundScaleMode ScaleMode { get; set; } = BackgroundScaleMode.Stretch;
-
-	/// <summary>The horizontal shift of the tiling origin in pixels; positive moves the pattern right, negative left.</summary>
 	public int TileOffsetX { get; set; }
-
-	/// <summary>The vertical shift of the tiling origin in pixels; positive moves the pattern down, negative up.</summary>
 	public int TileOffsetY { get; set; }
 
 	/// <summary>The ids of the enabled effect presets; they composite over the background in preset order.</summary>
@@ -121,6 +103,8 @@ public sealed class TemplateSettings
 	}
 
 	/// <summary>Whether two sizes share their aspect ratio, compared exactly by cross-multiplication.</summary>
-	private static bool SameAspect(int widthA, int heightA, int widthB, int heightB) =>
-		(long)widthA * heightB == (long)heightA * widthB;
+	private static bool SameAspect(int widthA, int heightA, int widthB, int heightB)
+	{
+		return (long)widthA * heightB == (long)heightA * widthB;
+	}
 }

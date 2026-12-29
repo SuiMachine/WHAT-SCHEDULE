@@ -29,22 +29,84 @@ public sealed class TemplateSettings
 	/// <summary>The display name of the background asset.</summary>
 	public string BackgroundName { get; set; } = "Background";
 
-	/// <summary>The canvas-sized background: the picked image drawn over the whole canvas, or plain black
-	/// while none is picked — the empty canvas the preview shows at the selected resolution. Stretching
-	/// to fill is the only fit for now; the background section gains its fit setting later.</summary>
+	/// <summary>How the background image is placed on the canvas.</summary>
+	public BackgroundScaleMode ScaleMode { get; set; } = BackgroundScaleMode.Stretch;
+
+	/// <summary>The horizontal shift of the tiling origin in pixels; positive moves the pattern right, negative left.</summary>
+	public int TileOffsetX { get; set; }
+
+	/// <summary>The vertical shift of the tiling origin in pixels; positive moves the pattern down, negative up.</summary>
+	public int TileOffsetY { get; set; }
+
+	/// <summary>The canvas-sized background: black, with the picked image placed per the scale mode —
+	/// stretched over the whole canvas, scaled to fill it with the overflow cropped, or tiled at its own size.</summary>
 	public SKBitmap BuildBackground()
 	{
 		var composite = new SKBitmap(Width, Height);
 		using var canvas = new SKCanvas(composite);
+		canvas.Clear(SKColors.Black);
 		if (Background is null)
-		{
-			canvas.Clear(SKColors.Black);
 			return composite;
-		}
 
 		using var image = SKImage.FromBitmap(Background);
 		using var paint = new SKPaint { IsAntialias = true };
-		canvas.DrawImage(image, new SKRect(0, 0, Width, Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), paint);
+		var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
+		switch (ScaleMode)
+		{
+			case BackgroundScaleMode.Stretch:
+				canvas.DrawImage(image, new SKRect(0, 0, Width, Height), sampling, paint);
+				break;
+			case BackgroundScaleMode.Fit:
+				//Fit fills the canvas: the image scales by the larger ratio, keeping its aspect ratio and
+				//centering, while the canvas bounds crop the overflowing axis.
+				var scale = Math.Max((float)Width / Background.Width, (float)Height / Background.Height);
+				var width = Background.Width * scale;
+				var height = Background.Height * scale;
+				var left = (Width - width) / 2;
+				var top = (Height - height) / 2;
+				canvas.DrawImage(image, new SKRect(left, top, left + width, top + height), sampling, paint);
+				break;
+			case BackgroundScaleMode.Tile:
+				//The local matrix shifts the tiling origin by the offset, wrapping around the canvas edges.
+				using (var shader = SKShader.CreateBitmap(Background, SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, SKMatrix.CreateTranslation(TileOffsetX, TileOffsetY)))
+				using (var tilePaint = new SKPaint { Shader = shader })
+					canvas.DrawRect(new SKRect(0, 0, Width, Height), tilePaint);
+				break;
+			default:
+				throw new ArgumentOutOfRangeException(nameof(ScaleMode));
+		}
+
 		return composite;
 	}
+
+	/// <summary>The warning about what the scale mode does to the picked image against the canvas size:
+	/// null when nothing is picked, the mode is tiling, or the image maps onto the canvas without
+	/// upscaling, cropping or distortion. Aspect ratios compare exactly by cross-multiplication.</summary>
+	public string? BackgroundWarning()
+	{
+		if (Background is null || ScaleMode == BackgroundScaleMode.Tile)
+			//Tiling keeps the native pixels and repeats them, so nothing is scaled or lost.
+			return null;
+
+		var sameAspect = SameAspect(Background.Width, Background.Height, Width, Height);
+		var scaledUp = Width > Background.Width || Height > Background.Height;
+		//Stretch distorts whenever the aspects differ; fit crops the overflowing axis instead.
+		var distorted = ScaleMode == BackgroundScaleMode.Stretch && !sameAspect;
+		var cropped = ScaleMode == BackgroundScaleMode.Fit && !sameAspect;
+		if (!scaledUp && !distorted && !cropped)
+			return null;
+
+		var warning = $"The image is {Background.Width}×{Background.Height}, the canvas is {Width}×{Height}.";
+		if (distorted)
+			warning += " It will be stretched out of proportion.";
+		if (scaledUp)
+			warning += " It will be scaled up and may look blurry.";
+		if (cropped)
+			warning += " It will be cropped to fill the canvas.";
+		return warning;
+	}
+
+	/// <summary>Whether two sizes share their aspect ratio, compared exactly by cross-multiplication.</summary>
+	private static bool SameAspect(int widthA, int heightA, int widthB, int heightB) =>
+		(long)widthA * heightB == (long)heightA * widthB;
 }

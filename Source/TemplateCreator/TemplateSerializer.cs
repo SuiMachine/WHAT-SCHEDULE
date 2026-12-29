@@ -33,6 +33,13 @@ public static class TemplateSerializer
 		data.Settings.Width = settings.Width;
 		data.Settings.Height = settings.Height;
 		data.Settings.Background = StoreAsset(assets, settings.Background, settings.BackgroundName);
+		//The default mode stays unwritten, so files keep their small shape.
+		if (settings.ScaleMode != BackgroundScaleMode.Stretch)
+			data.Settings.ScaleMode = settings.ScaleMode.ToString();
+		if (settings.TileOffsetX != 0)
+			data.Settings.TileOffsetX = settings.TileOffsetX;
+		if (settings.TileOffsetY != 0)
+			data.Settings.TileOffsetY = settings.TileOffsetY;
 		if (assets.Count > 0)
 			data.Assets = assets;
 
@@ -74,6 +81,14 @@ public static class TemplateSerializer
 				throw new JsonSerializationException("The template's canvas height is out of range.");
 			settings.Height = height;
 		}
+
+		//An unknown mode name keeps the default, like the document serializer's enum fields.
+		if (data.Settings?.ScaleMode is { } modeText && Enum.TryParse(modeText, out BackgroundScaleMode mode))
+			settings.ScaleMode = mode;
+		if (data.Settings?.TileOffsetX is { } offsetX)
+			settings.TileOffsetX = offsetX;
+		if (data.Settings?.TileOffsetY is { } offsetY)
+			settings.TileOffsetY = offsetY;
 
 		//The assets load first, so the settings can resolve the entries they reference.
 		var assets = new Dictionary<string, (string Name, SKBitmap Bitmap)>();
@@ -145,6 +160,15 @@ public sealed class TemplateSettingsData
 
 	/// <summary>The id of the assets entry the background image setting references.</summary>
 	public string? Background { get; set; }
+
+	/// <summary>The background scale mode by name; absent keeps the default (stretch).</summary>
+	public string? ScaleMode { get; set; }
+
+	/// <summary>The horizontal tiling offset in pixels; absent keeps zero.</summary>
+	public int? TileOffsetX { get; set; }
+
+	/// <summary>The vertical tiling offset in pixels; absent keeps zero.</summary>
+	public int? TileOffsetY { get; set; }
 }
 
 /// <summary>JSON shape of one stored image: the id settings reference, its display name and its pixels as base64 PNG.</summary>

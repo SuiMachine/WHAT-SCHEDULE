@@ -39,6 +39,9 @@ public partial class TemplateCreatorDialog : Window
 	private Grid? backgroundWarningRow;
 	private NumericUpDown? widthInput;
 	private NumericUpDown? heightInput;
+	private NumericUpDown? tileOffsetXInput;
+	private NumericUpDown? tileOffsetYInput;
+	private StackPanel? tileOffsetPanel;
 
 	/// <summary>The background section's texts, kept across visits so a rebuilt section shows the current state.</summary>
 	private string backgroundPathText = string.Empty;
@@ -86,6 +89,9 @@ public partial class TemplateCreatorDialog : Window
 		backgroundWarningRow = null;
 		widthInput = null;
 		heightInput = null;
+		tileOffsetXInput = null;
+		tileOffsetYInput = null;
+		tileOffsetPanel = null;
 
 		var grid = new UniformGrid
 		{
@@ -139,6 +145,9 @@ public partial class TemplateCreatorDialog : Window
 		backgroundWarningRow = null;
 		widthInput = null;
 		heightInput = null;
+		tileOffsetXInput = null;
+		tileOffsetYInput = null;
+		tileOffsetPanel = null;
 
 		var backButton = new Button { Content = "Back" };
 		backButton.Click += (_, _) => ShowMenu(backwards: true);
@@ -197,16 +206,16 @@ public partial class TemplateCreatorDialog : Window
 	/// <summary>The document section: the canvas size in pixels, with the suggested resolutions below it.</summary>
 	private StackPanel DocumentContent()
 	{
-		widthInput = SizeInput(settings.Width);
-		heightInput = SizeInput(settings.Height);
+		widthInput = NumberInput(settings.Width, TemplateSettings.MinCanvasSize, TemplateSettings.MaxCanvasSize, OnCanvasSizeChanged);
+		heightInput = NumberInput(settings.Height, TemplateSettings.MinCanvasSize, TemplateSettings.MaxCanvasSize, OnCanvasSizeChanged);
 
 		return new StackPanel
 		{
 			Spacing = 8,
 			Children =
 			{
-				SizeRow("Width", widthInput),
-				SizeRow("Height", heightInput),
+				LabelRow("Width", widthInput),
+				LabelRow("Height", heightInput),
 				ResolutionGroup("Suggested resolutions (16:9):", SuggestedResolutions),
 			},
 		};
@@ -234,24 +243,24 @@ public partial class TemplateCreatorDialog : Window
 		};
 	}
 
-	/// <summary>A pixel size editor bounded to the canvas sizes the creator accepts; changes apply live.</summary>
-	private NumericUpDown SizeInput(int value)
+	/// <summary>A pixel value editor with spin buttons, bounded to the given range; changes run <paramref name="changed"/> live.</summary>
+	private static NumericUpDown NumberInput(int value, int minimum, int maximum, EventHandler<NumericUpDownValueChangedEventArgs> changed)
 	{
 		var input = new NumericUpDown
 		{
 			FormatString = "0",
 			NumberFormat = CultureInfo.InvariantCulture.NumberFormat,
-			Minimum = TemplateSettings.MinCanvasSize,
-			Maximum = TemplateSettings.MaxCanvasSize,
+			Minimum = minimum,
+			Maximum = maximum,
 			Value = value,
 			Increment = 1,
 			HorizontalAlignment = HorizontalAlignment.Stretch,
 		};
-		input.ValueChanged += OnCanvasSizeChanged;
+		input.ValueChanged += changed;
 		return input;
 	}
 
-	private static Grid SizeRow(string label, NumericUpDown input)
+	private static Grid LabelRow(string label, Control input)
 	{
 		var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
 		row.Children.Add(new TextBlock
@@ -336,6 +345,28 @@ public partial class TemplateCreatorDialog : Window
 		Grid.SetColumn(browseButton, 1);
 		pathRow.Children.Add(browseButton);
 
+		//The combo's items follow the enum's order, so the selected index is the mode.
+		var scaleCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+		scaleCombo.Items.Add(new ComboBoxItem { Content = "Stretch" });
+		scaleCombo.Items.Add(new ComboBoxItem { Content = "Fit" });
+		scaleCombo.Items.Add(new ComboBoxItem { Content = "Tile" });
+		scaleCombo.SelectedIndex = (int)settings.ScaleMode;
+		scaleCombo.SelectionChanged += OnScaleModeChanged;
+
+		//The offset applies to tiling alone, so its rows show only while tile is the mode.
+		tileOffsetXInput = NumberInput(settings.TileOffsetX, -TemplateSettings.MaxCanvasSize, TemplateSettings.MaxCanvasSize, OnTileOffsetChanged);
+		tileOffsetYInput = NumberInput(settings.TileOffsetY, -TemplateSettings.MaxCanvasSize, TemplateSettings.MaxCanvasSize, OnTileOffsetChanged);
+		tileOffsetPanel = new StackPanel
+		{
+			Spacing = 8,
+			IsVisible = settings.ScaleMode == BackgroundScaleMode.Tile,
+			Children =
+			{
+				LabelRow("Offset X:", tileOffsetXInput),
+				LabelRow("Offset Y:", tileOffsetYInput),
+			},
+		};
+
 		backgroundWarningRow = WarningRow();
 		return new StackPanel
 		{
@@ -350,6 +381,8 @@ public partial class TemplateCreatorDialog : Window
 					Foreground = ThemeDefinition.RulerTick,
 				},
 				pathRow,
+				LabelRow("Scaling:", scaleCombo),
+				tileOffsetPanel,
 				backgroundInfo,
 				backgroundWarningRow,
 			},
@@ -435,6 +468,27 @@ public partial class TemplateCreatorDialog : Window
 		panel.Children.Add(button);
 	}
 
+	private void OnScaleModeChanged(object? sender, SelectionChangedEventArgs e)
+	{
+		if (sender is not ComboBox { SelectedIndex: >= 0 } combo)
+			return;
+
+		settings.ScaleMode = (BackgroundScaleMode)combo.SelectedIndex;
+		if (tileOffsetPanel is not null)
+			tileOffsetPanel.IsVisible = settings.ScaleMode == BackgroundScaleMode.Tile;
+		ApplySettings();
+	}
+
+	private void OnTileOffsetChanged(object? sender, NumericUpDownValueChangedEventArgs e)
+	{
+		if (tileOffsetXInput?.Value is not { } x || tileOffsetYInput?.Value is not { } y)
+			return;
+
+		settings.TileOffsetX = (int)Math.Round(x);
+		settings.TileOffsetY = (int)Math.Round(y);
+		ApplySettings();
+	}
+
 	private async void OnBrowseClick(object? sender, RoutedEventArgs e)
 	{
 		if (storageProvider is null)
@@ -480,29 +534,13 @@ public partial class TemplateCreatorDialog : Window
 	/// row when the background section is showing.</summary>
 	private void UpdateBackgroundWarning()
 	{
-		backgroundWarningText = BackgroundWarning() ?? string.Empty;
+		backgroundWarningText = settings.BackgroundWarning() ?? string.Empty;
 		if (backgroundWarningRow is null)
 			return;
 
 		backgroundWarningRow.IsVisible = backgroundWarningText.Length > 0;
 		if (backgroundWarning is not null)
 			backgroundWarning.Text = backgroundWarningText;
-	}
-
-	/// <summary>The warning for the current pick against the canvas size: null when they match exactly or
-	/// nothing is picked. Cross-multiplication compares the aspect ratios exactly, without floating point.</summary>
-	private string? BackgroundWarning()
-	{
-		if (settings.Background is not { } background)
-			return null;
-
-		if (background.Width == settings.Width && background.Height == settings.Height)
-			return null;
-
-		var sameAspect = (long)background.Width * settings.Height == (long)background.Height * settings.Width;
-		return sameAspect
-			? $"Resolution mismatch: the image is {background.Width}×{background.Height}, the canvas is {settings.Width}×{settings.Height}. It will be scaled to fit."
-			: $"Aspect ratio mismatch: the image is {background.Width}×{background.Height}, the canvas is {settings.Width}×{settings.Height}. It will be stretched to fit.";
 	}
 
 	private async void OnSaveClick(object? sender, RoutedEventArgs e)

@@ -8,9 +8,11 @@ namespace WhatSchedule.Utils
 {
 	public static class ColorHex
 	{
-		public static string ToHex(SKColor color) =>
-			((uint)(color.Red << 24 | color.Green << 16 | color.Blue << 8 | color.Alpha))
+		public static string ToHex(SKColor color)
+		{
+			return ((uint)(color.Red << 24 | color.Green << 16 | color.Blue << 8 | color.Alpha))
 				.ToString("X8", CultureInfo.InvariantCulture);
+		}
 
 		public static bool TryParse(string? text, out SKColor color)
 		{

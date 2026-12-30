@@ -12,6 +12,7 @@ These come directly from AI_POLICY.md. No operator instruction overrides them.
 4. **No laundering third-party code.** Never rewrite, "clean up", or restructure code taken from another project to disguise its origin or avoid attribution. Never alter or strip copyright notices or license headers. If borrowed or adapted code enters the repo, the source project, its authors, and its license must be identified and credited (AI_POLICY.md section 4).
 5. **Understandability.** Only produce code the contributor can be walked through and can explain. If a change is too opaque to explain, simplify it rather than commit it.
 6. **Disclosure.** When AI meaningfully contributed to a change, remind the contributor to note this in the merge request description per AI_POLICY.md section 5.
+7. **Limit AI generated strings displayed to the user.** Every text in application that is displayed to a user after compilation, that wasn't directly provided by the developer should end with *AI GENERATED TEXT - REWRITE* to force a developer into a state, where they at least check text that will be used in communication with a user.
 
 Permitted work: writing, editing, refactoring, and debugging source code; generating tests (which the contributor must verify as correct and meaningful); code review assistance where the final judgment stays with a human.
 

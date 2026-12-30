@@ -4,6 +4,7 @@
 using System.Globalization;
 using Newtonsoft.Json;
 using SkiaSharp;
+using WhatSchedule.Utils;
 
 namespace WhatSchedule.TemplateCreator;
 
@@ -40,6 +41,9 @@ public static class TemplateSerializer
 			data.Settings.TileOffsetX = settings.TileOffsetX;
 		if (settings.TileOffsetY != 0)
 			data.Settings.TileOffsetY = settings.TileOffsetY;
+		//The tint is written only while set, so untinted templates keep their small shape.
+		if (settings.TintColor.Alpha > 0)
+			data.Settings.Tint = ToData(settings.TintColor);
 		//Enabled effects are written in preset order; none enabled keeps the node unwritten.
 		var enabledEffects = TemplateEffects.Presets.Where(preset => settings.EnabledEffectIds.Contains(preset.Id)).Select(preset => preset.Id).ToList();
 		if (enabledEffects.Count > 0)
@@ -93,6 +97,8 @@ public static class TemplateSerializer
 			settings.TileOffsetX = offsetX;
 		if (data.Settings?.TileOffsetY is { } offsetY)
 			settings.TileOffsetY = offsetY;
+		if (data.Settings?.Tint is { } tintText)
+			settings.TintColor = ParseColor(tintText);
 		//Ids of presets that no longer exist are ignored, so older files keep loading.
 		if (data.Settings?.Effects is { } effectIds)
 			foreach (var id in effectIds)
@@ -121,6 +127,18 @@ public static class TemplateSerializer
 		}
 
 		return settings;
+	}
+
+	/// <summary>The color packed as #RRGGBBAA, the same format document files save colors in.</summary>
+	private static string ToData(SKColor color) => "#" + ColorHex.ToHex(color);
+
+	/// <summary>Parses a #RRGGBBAA color; a malformed value fails the load, like the document serializer's colors.</summary>
+	private static SKColor ParseColor(string value)
+	{
+		if (value.Length != 9 || value[0] != '#' || !ColorHex.TryParse(value, out var color))
+			throw new JsonSerializationException($"Invalid color value '{value}'.");
+
+		return color;
 	}
 
 	/// <summary>Stores one setting's image in the assets node, reusing the entry an identical image already
@@ -174,6 +192,9 @@ public sealed class TemplateSettingsData
 	public int? TileOffsetX { get; set; }
 
 	public int? TileOffsetY { get; set; }
+
+	/// <summary>The tint color as #RRGGBBAA; absent keeps the background untinted.</summary>
+	public string? Tint { get; set; }
 
 	/// <summary>The ids of the enabled effect presets; absent keeps none enabled.</summary>
 	public List<string>? Effects { get; set; }

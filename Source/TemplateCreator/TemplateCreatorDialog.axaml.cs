@@ -6,15 +6,18 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Immutable;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using SkiaSharp;
 using WhatSchedule.Controls.Dialogs;
 using WhatSchedule.Documents;
+using WhatSchedule.Utils;
 
 namespace WhatSchedule.TemplateCreator;
 
@@ -42,6 +45,8 @@ public partial class TemplateCreatorDialog : Window
 	private NumericUpDown? tileOffsetXInput;
 	private NumericUpDown? tileOffsetYInput;
 	private StackPanel? tileOffsetPanel;
+	private Border? tintSwatchFill;
+	private TextBox? tintBox;
 
 	/// <summary>The background section's texts, kept across visits so a rebuilt section shows the current state.</summary>
 	private string backgroundPathText = string.Empty;
@@ -92,6 +97,8 @@ public partial class TemplateCreatorDialog : Window
 		tileOffsetXInput = null;
 		tileOffsetYInput = null;
 		tileOffsetPanel = null;
+		tintSwatchFill = null;
+		tintBox = null;
 
 		var grid = new UniformGrid
 		{
@@ -148,6 +155,8 @@ public partial class TemplateCreatorDialog : Window
 		tileOffsetXInput = null;
 		tileOffsetYInput = null;
 		tileOffsetPanel = null;
+		tintSwatchFill = null;
+		tintBox = null;
 
 		var backButton = new Button { Content = "Back" };
 		backButton.Click += (_, _) => ShowMenu(backwards: true);
@@ -367,6 +376,38 @@ public partial class TemplateCreatorDialog : Window
 			},
 		};
 
+		//The tint row mirrors the inspector's color editor: a swatch opening the picker and a hex box.
+		tintSwatchFill = new Border
+		{
+			CornerRadius = new CornerRadius(3),
+			BorderBrush = ThemeDefinition.Border,
+			BorderThickness = new Thickness(1),
+		};
+		var tintSwatch = new Button
+		{
+			Width = 18,
+			Height = 18,
+			Padding = new Thickness(0),
+			Content = tintSwatchFill,
+			Cursor = new Cursor(StandardCursorType.Hand),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		tintSwatch.Click += OnTintSwatchClick;
+
+		tintBox = new TextBox
+		{
+			Margin = new Thickness(6, 2, 0, 2),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		tintBox.KeyDown += OnTintBoxKeyDown;
+		tintBox.LostFocus += OnTintBoxLostFocus;
+
+		var tintEditor = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		tintEditor.Children.Add(tintSwatch);
+		Grid.SetColumn(tintBox, 1);
+		tintEditor.Children.Add(tintBox);
+		RefreshTintControls();
+
 		backgroundWarningRow = WarningRow();
 		var effectsPanel = EffectsPanel();
 		return new StackPanel
@@ -384,6 +425,7 @@ public partial class TemplateCreatorDialog : Window
 				pathRow,
 				LabelRow("Scaling:", scaleCombo),
 				tileOffsetPanel,
+				LabelRow("Tint:", tintEditor),
 				backgroundInfo,
 				backgroundWarningRow,
 				effectsPanel,
@@ -534,6 +576,63 @@ public partial class TemplateCreatorDialog : Window
 		ApplySettings();
 	}
 
+	/// <summary>Shows the current tint in the background section's live controls, when the section is showing.</summary>
+	private void RefreshTintControls()
+	{
+		if (tintSwatchFill is null || tintBox is null)
+			return;
+
+		var color = settings.TintColor;
+		tintBox.Text = "#" + ColorHex.ToHex(color);
+		tintSwatchFill.Background = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue));
+	}
+
+	private async void OnTintSwatchClick(object? sender, RoutedEventArgs e)
+	{
+		//While untinted the picker starts from opaque white, the neutral multiply, so a picked hue shows
+		//at full strength; the sample action has no canvas to sample here, so only OK commits.
+		var previous = settings.TintColor;
+		var initial = previous.Alpha > 0 ? previous : SKColors.White;
+		var (outcome, picked) = await ColorPickerDialog.ShowDialog(this, initial, ApplyTintLive);
+		//The live preview moved the tint while picking; a close without OK restores the previous one.
+		settings.TintColor = outcome == ColorPickOutcome.Picked ? picked : previous;
+		ApplySettings();
+		RefreshTintControls();
+	}
+
+	/// <summary>Applies the picker's color as it changes, so the preview follows the edit live.</summary>
+	private void ApplyTintLive(SKColor color)
+	{
+		settings.TintColor = color;
+		ApplySettings();
+		RefreshTintControls();
+	}
+
+	/// <summary>Commits the hex box's color when it parses; an unparseable text reverts to the current tint.</summary>
+	private void CommitTintBox()
+	{
+		if (tintBox is null)
+			return;
+
+		if (ColorHex.TryParse(tintBox.Text, out var color))
+		{
+			settings.TintColor = color;
+			ApplySettings();
+		}
+		RefreshTintControls();
+	}
+
+	private void OnTintBoxKeyDown(object? sender, KeyEventArgs e)
+	{
+		if (e.Key != Key.Enter)
+			return;
+
+		CommitTintBox();
+		e.Handled = true;
+	}
+
+	private void OnTintBoxLostFocus(object? sender, RoutedEventArgs e) => CommitTintBox();
+
 	private async void OnBrowseClick(object? sender, RoutedEventArgs e)
 	{
 		if (storageProvider is null)
@@ -649,6 +748,7 @@ public partial class TemplateCreatorDialog : Window
 			widthInput.Value = settings.Width;
 		if (heightInput is not null)
 			heightInput.Value = settings.Height;
+		RefreshTintControls();
 	}
 
 	private async void OnCreateClick(object? sender, RoutedEventArgs e)

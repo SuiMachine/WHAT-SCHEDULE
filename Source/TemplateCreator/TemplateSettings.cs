@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace WhatSchedule.TemplateCreator;
 
-/// <summary>The template creator's settings: the canvas size and the background image.
+/// <summary>The template creator's settings: the canvas size, the background image and its tint.
 /// Further sections add their settings here as they are built.</summary>
 public sealed class TemplateSettings
 {
@@ -20,11 +20,17 @@ public sealed class TemplateSettings
 	public int TileOffsetX { get; set; }
 	public int TileOffsetY { get; set; }
 
+	/// <summary>The tint multiplied into the placed background image's colors; its alpha sets the strength.
+	/// Transparent (the default) leaves the background untinted.</summary>
+	public SKColor TintColor { get; set; } = SKColors.Transparent;
+
 	/// <summary>The ids of the enabled effect presets; they composite over the background in preset order.</summary>
 	public HashSet<string> EnabledEffectIds { get; } = new();
 
 	/// <summary>The canvas-sized background: black, with the picked image placed per the scale mode —
-	/// stretched over the whole canvas, scaled to fill it with the overflow cropped, or tiled at its own size.</summary>
+	/// stretched over the whole canvas, scaled to fill it with the overflow cropped, or tiled at its own
+	/// size. A set tint multiplies the placed image's colors, and the enabled effects composite on top,
+	/// unaffected by the tint.</summary>
 	public SKBitmap BuildBackground()
 	{
 		var composite = new SKBitmap(Width, Height);
@@ -34,31 +40,53 @@ public sealed class TemplateSettings
 			return composite;
 
 		using var image = SKImage.FromBitmap(Background);
-		using var paint = new SKPaint { IsAntialias = true };
 		var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
-		switch (ScaleMode)
+
+		//Places the picked image per the scale mode with the given paint; the tint redraw reuses this.
+		void PlaceBackground(SKPaint paint)
 		{
-			case BackgroundScaleMode.Stretch:
-				canvas.DrawImage(image, new SKRect(0, 0, Width, Height), sampling, paint);
-				break;
-			case BackgroundScaleMode.Fit:
-				//Fit fills the canvas: the image scales by the larger ratio, keeping its aspect ratio and
-				//centering, while the canvas bounds crop the overflowing axis.
-				var scale = Math.Max((float)Width / Background.Width, (float)Height / Background.Height);
-				var width = Background.Width * scale;
-				var height = Background.Height * scale;
-				var left = (Width - width) / 2;
-				var top = (Height - height) / 2;
-				canvas.DrawImage(image, new SKRect(left, top, left + width, top + height), sampling, paint);
-				break;
-			case BackgroundScaleMode.Tile:
-				//The local matrix shifts the tiling origin by the offset, wrapping around the canvas edges.
-				using (var shader = SKShader.CreateBitmap(Background, SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, SKMatrix.CreateTranslation(TileOffsetX, TileOffsetY)))
-				using (var tilePaint = new SKPaint { Shader = shader })
-					canvas.DrawRect(new SKRect(0, 0, Width, Height), tilePaint);
-				break;
-			default:
-				throw new ArgumentOutOfRangeException(nameof(ScaleMode));
+			switch (ScaleMode)
+			{
+				case BackgroundScaleMode.Stretch:
+					canvas.DrawImage(image, new SKRect(0, 0, Width, Height), sampling, paint);
+					break;
+				case BackgroundScaleMode.Fit:
+					//Fit fills the canvas: the image scales by the larger ratio, keeping its aspect ratio and
+					//centering, while the canvas bounds crop the overflowing axis.
+					var scale = Math.Max((float)Width / Background.Width, (float)Height / Background.Height);
+					var width = Background.Width * scale;
+					var height = Background.Height * scale;
+					var left = (Width - width) / 2;
+					var top = (Height - height) / 2;
+					canvas.DrawImage(image, new SKRect(left, top, left + width, top + height), sampling, paint);
+					break;
+				case BackgroundScaleMode.Tile:
+					//The local matrix shifts the tiling origin by the offset, wrapping around the canvas edges.
+					using (var shader = SKShader.CreateBitmap(Background, SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, SKMatrix.CreateTranslation(TileOffsetX, TileOffsetY)))
+					{
+						paint.Shader = shader;
+						canvas.DrawRect(new SKRect(0, 0, Width, Height), paint);
+					}
+					break;
+				default:
+					throw new ArgumentOutOfRangeException(nameof(ScaleMode));
+			}
+		}
+
+		using (var paint = new SKPaint { IsAntialias = true })
+			PlaceBackground(paint);
+
+		if (TintColor.Alpha > 0)
+		{
+			//The tint multiplies the placed image's colors by its own RGB, and its alpha sets how strongly
+			//the multiplied redraw mixes back over the plain one. The layer keeps the mix against the image
+			//alone, so transparent pixels still show the black backdrop.
+			using var filter = SKColorFilter.CreateBlendMode(TintColor.WithAlpha(255), SKBlendMode.Modulate);
+			using var layerPaint = new SKPaint { Color = SKColors.White.WithAlpha(TintColor.Alpha) };
+			canvas.SaveLayer(layerPaint);
+			using (var tintPaint = new SKPaint { IsAntialias = true, ColorFilter = filter })
+				PlaceBackground(tintPaint);
+			canvas.Restore();
 		}
 
 		//The enabled effects composite over the placed background in preset order, each stretched over the whole canvas.

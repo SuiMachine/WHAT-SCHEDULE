@@ -11,6 +11,7 @@ using SkiaSharp;
 using System.Globalization;
 using WhatSchedule.Controls.Dialogs;
 using WhatSchedule.Elements;
+using WhatSchedule.Utils;
 
 namespace WhatSchedule.Controls;
 
@@ -662,13 +663,13 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 		void Refresh()
 		{
 			var color = get();
-			box.Text = "#" + ToHex(color);
+			box.Text = "#" + ColorHex.ToHex(color);
 			swatchFill.Background = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue));
 		}
 
 		void Commit()
 		{
-			if (!TryParseColor(box.Text, out var color))
+			if (!ColorHex.TryParse(box.Text, out var color))
 			{
 				Refresh();
 				return;
@@ -865,31 +866,5 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 			if (!string.Equals(combo.SelectedItem as string, family, StringComparison.OrdinalIgnoreCase))
 				combo.SelectedItem = items.FirstOrDefault(f => string.Equals(f, family, StringComparison.OrdinalIgnoreCase));
 		});
-	}
-
-	/// <summary>The <paramref name="color"/> packed as RRGGBBAA hex, the same format documents are saved in.</summary>
-	private static string ToHex(SKColor color) =>
-		((uint)(color.Red << 24 | color.Green << 16 | color.Blue << 8 | color.Alpha))
-			.ToString("X8", CultureInfo.InvariantCulture);
-
-	/// <summary>Parses "#RRGGBB" or "#RRGGBBAA" hex colors, with or without the leading '#'; RGB gets full alpha.</summary>
-	private static bool TryParseColor(string? text, out SKColor color)
-	{
-		color = default;
-
-		var hex = text?.Trim().TrimStart('#');
-		if (hex is null || (hex.Length != 6 && hex.Length != 8) ||
-			!uint.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var packed))
-			return false;
-
-		if (hex.Length == 6)
-			packed = (packed << 8) | 0xFF;
-
-		color = new SKColor(
-			(byte)(packed >> 24 & 0xFF),
-			(byte)(packed >> 16 & 0xFF),
-			(byte)(packed >> 8 & 0xFF),
-			(byte)(packed & 0xFF));
-		return true;
 	}
 }

@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using SkiaSharp;
 using WhatSchedule.Elements;
 using WhatSchedule.Rendering.Definitions;
+using WhatSchedule.Utils;
 
 namespace WhatSchedule.Documents
 {
@@ -551,25 +552,17 @@ namespace WhatSchedule.Documents
 
 		private static SKPoint ToSKPoint(CanvasElement.PointData point) => new(point.X, point.Y);
 
-		private static string ToData(SKColor color)
-		{
-			var packed = (uint)(color.Red << 24 | color.Green << 16 | color.Blue << 8 | color.Alpha);
-			return "#" + packed.ToString("X8", CultureInfo.InvariantCulture);
-		}
+		private static string ToData(SKColor color) => "#" + ColorHex.ToHex(color);
 
 		private static SKColor ToSKColor(string? value, SKColor defaultValue)
 		{
 			if (value is null)
 				return defaultValue;
 
-			if (value.Length != 9 || value[0] != '#' || !uint.TryParse(value.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var packed))
+			if (value.Length != 9 || value[0] != '#' || !ColorHex.TryParse(value, out var color))
 				throw new JsonSerializationException($"Invalid color value '{value}'.");
 
-			return new SKColor(
-				(byte)(packed >> 24 & 0xFF),
-				(byte)(packed >> 16 & 0xFF),
-				(byte)(packed >> 8 & 0xFF),
-				(byte)(packed & 0xFF));
+			return color;
 		}
 
 		/// <summary>

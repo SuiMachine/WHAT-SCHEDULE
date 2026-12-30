@@ -5,12 +5,17 @@
 
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:WhatSchedule.Controls"
              x:Class="WhatSchedule.App"
              RequestedThemeVariant="Dark">
 
   <Application.Styles>
     <FluentTheme />
 	  <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
+	  <!--Dragging vertically over a numeric editor scrubs its value; a plain click still edits it.-->
+	  <Style Selector="NumericUpDown">
+	    <Setter Property="controls:NumericUpDownScrub.IsEnabled" Value="True" />
+	  </Style>
   </Application.Styles>
 
   <!--Application resources are looked up before styles, so this ButtonSpinner theme overrides the Fluent one.-->

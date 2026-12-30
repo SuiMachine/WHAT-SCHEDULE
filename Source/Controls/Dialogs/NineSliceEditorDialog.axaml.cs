@@ -47,6 +47,7 @@ public partial class NineSliceEditorDialog : Window
 		foreach (var input in new[] { LeftInput, TopInput, RightInput, BottomInput, ScaleInput })
 		{
 			input.LostFocus += (_, _) => CommitInputEdit();
+			input.AddHandler(NumericUpDownScrub.ScrubCompletedEvent, (_, _) => CommitInputEdit());
 			input.KeyDown += (_, e) =>
 			{
 				if (e.Key != Key.Enter)

@@ -525,6 +525,8 @@ public sealed class InspectorPanel : StackPanel, IInspectorBuilder
 			Refresh();
 			e.Handled = true;
 		};
+		//A scrub drag ends on pointer release; file its whole run as one undo entry right then.
+		box.AddHandler(NumericUpDownScrub.ScrubCompletedEvent, (_, _) => { Commit(); Refresh(); });
 
 		Refresh();
 		syncCallbacks.Add(() => { if (!box.IsKeyboardFocusWithin) Refresh(); });

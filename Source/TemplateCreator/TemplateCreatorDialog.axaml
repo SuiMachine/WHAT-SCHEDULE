@@ -28,11 +28,16 @@
 		<GridSplitter Grid.Column="1" Width="6" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="Transparent" />
 		<Border Grid.Column="2" BorderBrush="{x:Static app:ThemeDefinition.Border}" BorderThickness="1" ClipToBounds="True">
 			<DockPanel LastChildFill="True">
-				<StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="8">
-					<Button Content="Cancel" IsCancel="True" Click="OnCancelClick" />
-					<Button x:Name="CreateButton" Content="Create" IsDefault="True" IsEnabled="False"
-							Click="OnCreateClick" />
-				</StackPanel>
+				<DockPanel DockPanel.Dock="Bottom" Margin="8">
+					<!--To Menu returns to the section grid; it shows only while a section is open.-->
+					<Button x:Name="ToMenuButton" Content="To Menu" DockPanel.Dock="Left"
+							Click="OnToMenuClick" IsVisible="False" />
+					<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+						<Button Content="Cancel" IsCancel="True" Click="OnCancelClick" />
+						<Button x:Name="CreateButton" Content="Create" IsDefault="True" IsEnabled="False"
+								Click="OnCreateClick" />
+					</StackPanel>
+				</DockPanel>
 				<!--The steps slide through this host: the section grid first, then the picked section.
 					The step content itself is built in code, like the variable selector does.-->
 				<TransitioningContentControl x:Name="StepHost" Margin="8" />

@@ -24,6 +24,7 @@
     <None Remove="Assets\Example\outline.png" />
     <None Remove="Assets\Icons\hidden.png" />
     <None Remove="Assets\Icons\locked.png" />
+    <None Remove="Assets\Icons\sample.png" />
     <None Remove="Assets\Icons\unlocked.png" />
     <None Remove="Assets\Icons\visible.png" />
   </ItemGroup>
@@ -67,6 +68,7 @@
     <AvaloniaResource Include="Assets\Example\outline.png" />
     <AvaloniaResource Include="Assets\Icons\hidden.png" />
     <AvaloniaResource Include="Assets\Icons\locked.png" />
+    <AvaloniaResource Include="Assets\Icons\sample.png" />
     <AvaloniaResource Include="Assets\Icons\unlocked.png" />
     <AvaloniaResource Include="Assets\Icons\visible.png" />
   </ItemGroup>

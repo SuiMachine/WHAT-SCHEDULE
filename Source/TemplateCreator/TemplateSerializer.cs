@@ -41,9 +41,15 @@ public static class TemplateSerializer
 			data.Settings.TileOffsetX = settings.TileOffsetX;
 		if (settings.TileOffsetY != 0)
 			data.Settings.TileOffsetY = settings.TileOffsetY;
-		//The tint is written only while set, so untinted templates keep their small shape.
-		if (settings.TintColor.Alpha > 0)
-			data.Settings.Tint = ToData(settings.TintColor);
+		//The palette colors are written only while set; a cleared (transparent) color stays unwritten.
+		if (settings.DominantColor.Alpha > 0)
+			data.Settings.Dominant = ToData(settings.DominantColor);
+		if (settings.SecondaryColor.Alpha > 0)
+			data.Settings.Secondary = ToData(settings.SecondaryColor);
+		if (settings.AccentColor.Alpha > 0)
+			data.Settings.Accent = ToData(settings.AccentColor);
+		if (settings.TextColor.Alpha > 0)
+			data.Settings.Text = ToData(settings.TextColor);
 		//Enabled effects are written in preset order; none enabled keeps the node unwritten.
 		var enabledEffects = TemplateEffects.Presets.Where(preset => settings.EnabledEffectIds.Contains(preset.Id)).Select(preset => preset.Id).ToList();
 		if (enabledEffects.Count > 0)
@@ -97,8 +103,14 @@ public static class TemplateSerializer
 			settings.TileOffsetX = offsetX;
 		if (data.Settings?.TileOffsetY is { } offsetY)
 			settings.TileOffsetY = offsetY;
-		if (data.Settings?.Tint is { } tintText)
-			settings.TintColor = ParseColor(tintText);
+		if (data.Settings?.Dominant is { } dominantText)
+			settings.DominantColor = ParseColor(dominantText);
+		if (data.Settings?.Secondary is { } secondaryText)
+			settings.SecondaryColor = ParseColor(secondaryText);
+		if (data.Settings?.Accent is { } accentText)
+			settings.AccentColor = ParseColor(accentText);
+		if (data.Settings?.Text is { } textText)
+			settings.TextColor = ParseColor(textText);
 		//Ids of presets that no longer exist are ignored, so older files keep loading.
 		if (data.Settings?.Effects is { } effectIds)
 			foreach (var id in effectIds)
@@ -193,8 +205,17 @@ public sealed class TemplateSettingsData
 
 	public int? TileOffsetY { get; set; }
 
-	/// <summary>The tint color as #RRGGBBAA; absent keeps the background untinted.</summary>
-	public string? Tint { get; set; }
+	/// <summary>The dominant palette color as #RRGGBBAA; absent keeps the default color.</summary>
+	public string? Dominant { get; set; }
+
+	/// <summary>The secondary palette color as #RRGGBBAA; absent keeps the default color.</summary>
+	public string? Secondary { get; set; }
+
+	/// <summary>The accent palette color as #RRGGBBAA; absent keeps the default color.</summary>
+	public string? Accent { get; set; }
+
+	/// <summary>The text palette color as #RRGGBBAA; absent keeps the default color.</summary>
+	public string? Text { get; set; }
 
 	/// <summary>The ids of the enabled effect presets; absent keeps none enabled.</summary>
 	public List<string>? Effects { get; set; }

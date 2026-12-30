@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace WhatSchedule.TemplateCreator;
 
-/// <summary>The template creator's settings: the canvas size, the background image and its tint.
+/// <summary>The template creator's settings: the canvas size, the background image and the color palette.
 /// Further sections add their settings here as they are built.</summary>
 public sealed class TemplateSettings
 {
@@ -20,17 +20,26 @@ public sealed class TemplateSettings
 	public int TileOffsetX { get; set; }
 	public int TileOffsetY { get; set; }
 
-	/// <summary>The tint multiplied into the placed background image's colors; its alpha sets the strength.
-	/// Transparent (the default) leaves the background untinted.</summary>
-	public SKColor TintColor { get; set; } = SKColors.Transparent;
+	/// <summary>The palette's dominant color, multiplied into the placed background image as its tint;
+	/// the alpha sets the tint strength. Transparent leaves the background untinted.</summary>
+	public SKColor DominantColor { get; set; } = new(0x41, 0x3E, 0x53, 0xFF);
+
+	/// <summary>The palette's secondary color; stored for the behavior that will use it later.</summary>
+	public SKColor SecondaryColor { get; set; } = new(0x54, 0xAF, 0x30, 0xFF);
+
+	/// <summary>The palette's accent color; stored for the behavior that will use it later.</summary>
+	public SKColor AccentColor { get; set; } = new(0x00, 0x00, 0x00, 0xFF);
+
+	/// <summary>The palette's text color; stored for the behavior that will use it later.</summary>
+	public SKColor TextColor { get; set; } = new(0xD5, 0xD4, 0xD9, 0xFF);
 
 	/// <summary>The ids of the enabled effect presets; they composite over the background in preset order.</summary>
 	public HashSet<string> EnabledEffectIds { get; } = new();
 
 	/// <summary>The canvas-sized background: black, with the picked image placed per the scale mode —
 	/// stretched over the whole canvas, scaled to fill it with the overflow cropped, or tiled at its own
-	/// size. A set tint multiplies the placed image's colors, and the enabled effects composite on top,
-	/// unaffected by the tint.</summary>
+	/// size. A set dominant color multiplies the placed image's colors as its tint, and the enabled
+	/// effects composite on top, unaffected by the tint.</summary>
 	public SKBitmap BuildBackground()
 	{
 		var composite = new SKBitmap(Width, Height);
@@ -76,13 +85,13 @@ public sealed class TemplateSettings
 		using (var paint = new SKPaint { IsAntialias = true })
 			PlaceBackground(paint);
 
-		if (TintColor.Alpha > 0)
+		if (DominantColor.Alpha > 0)
 		{
-			//The tint multiplies the placed image's colors by its own RGB, and its alpha sets how strongly
-			//the multiplied redraw mixes back over the plain one. The layer keeps the mix against the image
-			//alone, so transparent pixels still show the black backdrop.
-			using var filter = SKColorFilter.CreateBlendMode(TintColor.WithAlpha(255), SKBlendMode.Modulate);
-			using var layerPaint = new SKPaint { Color = SKColors.White.WithAlpha(TintColor.Alpha) };
+			//The dominant color multiplies the placed image's colors by its own RGB, and its alpha sets how
+			//strongly the multiplied redraw mixes back over the plain one. The layer keeps the mix against
+			//the image alone, so transparent pixels still show the black backdrop.
+			using var filter = SKColorFilter.CreateBlendMode(DominantColor.WithAlpha(255), SKBlendMode.Modulate);
+			using var layerPaint = new SKPaint { Color = SKColors.White.WithAlpha(DominantColor.Alpha) };
 			canvas.SaveLayer(layerPaint);
 			using (var tintPaint = new SKPaint { IsAntialias = true, ColorFilter = filter })
 				PlaceBackground(tintPaint);

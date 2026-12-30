@@ -28,6 +28,9 @@ public partial class TemplateCreatorDialog : Window
 	/// <summary>The template being configured: the canvas size and the background pick.</summary>
 	private TemplateSettings settings = new();
 
+	/// <summary>The shared size group tying the palette rows' label columns to one width.</summary>
+	private const string PaletteLabelGroup = "PaletteLabel";
+
 	/// <summary>The scratch document the preview renders and Create hands to the caller; its background
 	/// is a canvas-sized composite of the picked image.</summary>
 	private Document document = new();
@@ -45,8 +48,30 @@ public partial class TemplateCreatorDialog : Window
 	private NumericUpDown? tileOffsetXInput;
 	private NumericUpDown? tileOffsetYInput;
 	private StackPanel? tileOffsetPanel;
-	private Border? tintSwatchFill;
-	private TextBox? tintBox;
+
+	/// <summary>Refreshes of the showing section's color editors, re-run when a template loads.</summary>
+	private readonly List<Action> liveColorRefreshes = new();
+
+	/// <summary>The source image sampled for palette colors; a session tool, never saved in the template.</summary>
+	private SKBitmap? sourceImage;
+
+	/// <summary>The source image row's live path box, null while another step shows.</summary>
+	private TextBox? sourcePath;
+
+	/// <summary>The source image's path, kept across visits so a rebuilt section shows it.</summary>
+	private string sourcePathText = string.Empty;
+
+	/// <summary>The source image's PNG bytes, precached when leaving the document section so the sampler opens instantly.</summary>
+	private byte[]? sourceImagePng;
+
+	/// <summary>The running precache of the source image's PNG bytes, when one is in flight.</summary>
+	private Task<byte[]>? sourceImagePrep;
+
+	/// <summary>Incremented on every source image re-pick, so a stale precache is never cached.</summary>
+	private int sourceImageVersion;
+
+	/// <summary>The section currently showing, null on the menu step.</summary>
+	private TemplateSection? currentSection;
 
 	/// <summary>The background section's texts, kept across visits so a rebuilt section shows the current state.</summary>
 	private string backgroundPathText = string.Empty;
@@ -88,6 +113,9 @@ public partial class TemplateCreatorDialog : Window
 	private void ShowMenu(bool backwards = false)
 	{
 		StepHost.IsTransitionReversed = backwards;
+		LeaveDocumentSection();
+		currentSection = null;
+		ToMenuButton.IsVisible = false;
 		backgroundPath = null;
 		backgroundInfo = null;
 		backgroundWarning = null;
@@ -97,8 +125,8 @@ public partial class TemplateCreatorDialog : Window
 		tileOffsetXInput = null;
 		tileOffsetYInput = null;
 		tileOffsetPanel = null;
-		tintSwatchFill = null;
-		tintBox = null;
+		liveColorRefreshes.Clear();
+		sourcePath = null;
 
 		var grid = new UniformGrid
 		{
@@ -143,9 +171,13 @@ public partial class TemplateCreatorDialog : Window
 	}
 
 	/// <summary>The second step: the picked section's settings, with a back button returning to the grid.</summary>
-	private void ShowSection(TemplateSection section)
+	private void ShowSection(TemplateSection section, bool backwards = false)
 	{
-		StepHost.IsTransitionReversed = false;
+		StepHost.IsTransitionReversed = backwards;
+		if (section != TemplateSection.Document)
+			LeaveDocumentSection();
+		currentSection = section;
+		ToMenuButton.IsVisible = true;
 		backgroundPath = null;
 		backgroundInfo = null;
 		backgroundWarning = null;
@@ -155,29 +187,43 @@ public partial class TemplateCreatorDialog : Window
 		tileOffsetXInput = null;
 		tileOffsetYInput = null;
 		tileOffsetPanel = null;
-		tintSwatchFill = null;
-		tintBox = null;
+		liveColorRefreshes.Clear();
+		sourcePath = null;
 
+		//Back walks to the previous section; on the first one there is none, so it grays out.
 		var backButton = new Button { Content = "Back" };
-		backButton.Click += (_, _) => ShowMenu(backwards: true);
+		if (PreviousSection(section) is { } previous)
+			backButton.Click += (_, _) => ShowSection(previous, backwards: true);
+		else
+			backButton.IsEnabled = false;
 
-		var header = new StackPanel
+		//Next walks to the next section; on the last one there is none, so it grays out.
+		var nextButton = new Button { Content = "Next" };
+		if (NextSection(section) is { } next)
+			nextButton.Click += (_, _) => ShowSection(next);
+		else
+			nextButton.IsEnabled = false;
+
+		var title = new TextBlock
 		{
-			Orientation = Orientation.Horizontal,
-			Spacing = 8,
-			Margin = new Thickness(0, 0, 0, 8),
-			Children =
-			{
-				backButton,
-				new TextBlock
-				{
-					Text = SectionTitle(section),
-					FontWeight = FontWeight.Bold,
-					Foreground = ThemeDefinition.RulerLabel,
-					VerticalAlignment = VerticalAlignment.Center,
-				},
-			},
+			Text = SectionTitle(section),
+			FontWeight = FontWeight.Bold,
+			Foreground = ThemeDefinition.RulerLabel,
+			VerticalAlignment = VerticalAlignment.Center,
+			Margin = new Thickness(8, 0, 0, 0),
 		};
+
+		//Back sits at the upper left, Next at the upper right, the title between them.
+		var header = new Grid
+		{
+			ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+			Margin = new Thickness(0, 0, 0, 8),
+		};
+		header.Children.Add(backButton);
+		Grid.SetColumn(title, 1);
+		header.Children.Add(title);
+		Grid.SetColumn(nextButton, 2);
+		header.Children.Add(nextButton);
 
 		var panel = new DockPanel { LastChildFill = true };
 		DockPanel.SetDock(header, Dock.Top);
@@ -193,6 +239,24 @@ public partial class TemplateCreatorDialog : Window
 		TemplateSection.Layout => "Layout",
 		TemplateSection.SaveLoad => "Save/Load",
 		_ => throw new ArgumentOutOfRangeException(nameof(section)),
+	};
+
+	/// <summary>The section after the given one in the grid's order, or null after the last.</summary>
+	private static TemplateSection? NextSection(TemplateSection section) => section switch
+	{
+		TemplateSection.Document => TemplateSection.Background,
+		TemplateSection.Background => TemplateSection.Layout,
+		TemplateSection.Layout => TemplateSection.SaveLoad,
+		_ => null,
+	};
+
+	/// <summary>The section before the given one in the grid's order, or null before the first.</summary>
+	private static TemplateSection? PreviousSection(TemplateSection section) => section switch
+	{
+		TemplateSection.Background => TemplateSection.Document,
+		TemplateSection.Layout => TemplateSection.Background,
+		TemplateSection.SaveLoad => TemplateSection.Layout,
+		_ => null,
 	};
 
 	/// <summary>The settings of one section; the unfinished ones say so until they are filled in.</summary>
@@ -212,13 +276,13 @@ public partial class TemplateCreatorDialog : Window
 		Foreground = ThemeDefinition.RulerTick,
 	};
 
-	/// <summary>The document section: the canvas size in pixels, with the suggested resolutions below it.</summary>
+	/// <summary>The document section: the canvas size in pixels, the suggested resolutions and the color palette.</summary>
 	private StackPanel DocumentContent()
 	{
 		widthInput = NumberInput(settings.Width, TemplateSettings.MinCanvasSize, TemplateSettings.MaxCanvasSize, OnCanvasSizeChanged);
 		heightInput = NumberInput(settings.Height, TemplateSettings.MinCanvasSize, TemplateSettings.MaxCanvasSize, OnCanvasSizeChanged);
 
-		return new StackPanel
+		var content = new StackPanel
 		{
 			Spacing = 8,
 			Children =
@@ -226,8 +290,72 @@ public partial class TemplateCreatorDialog : Window
 				LabelRow("Width", widthInput),
 				LabelRow("Height", heightInput),
 				ResolutionGroup("Suggested resolutions (16:9):", SuggestedResolutions),
+				new TextBlock
+				{
+					Text = "Source image:",
+					FontSize = 12,
+					Foreground = ThemeDefinition.RulerTick,
+					Margin = new Thickness(0, 4, 0, 0),
+				},
+				SourceImageRow(),
+				new TextBlock
+				{
+					Text = "Only used to sample palette colors from; it is not saved in the template and not used as a background. Click the path to view the image.",
+					FontSize = 12,
+					TextWrapping = TextWrapping.Wrap,
+					Foreground = ThemeDefinition.RulerTick,
+				},
+				new TextBlock
+				{
+					Text = "Palette:",
+					FontSize = 12,
+					Foreground = ThemeDefinition.RulerTick,
+					Margin = new Thickness(0, 4, 0, 0),
+				},
+				LabelRow("Dominant:", ColorEditor(() => settings.DominantColor, color => settings.DominantColor = color), PaletteLabelGroup),
+				LabelRow("Secondary:", ColorEditor(() => settings.SecondaryColor, color => settings.SecondaryColor = color), PaletteLabelGroup),
+				LabelRow("Accent:", ColorEditor(() => settings.AccentColor, color => settings.AccentColor = color), PaletteLabelGroup),
+				LabelRow("Text:", ColorEditor(() => settings.TextColor, color => settings.TextColor = color), PaletteLabelGroup),
+				new TextBlock
+				{
+					Text = "The dominant color tints the background image; the others are stored for the behavior that will use them later.",
+					FontSize = 12,
+					TextWrapping = TextWrapping.Wrap,
+					Foreground = ThemeDefinition.RulerTick,
+				},
 			},
 		};
+		//The palette rows share their label column width, so the color editors line up in one column.
+		Grid.SetIsSharedSizeScope(content, true);
+		return content;
+	}
+
+	/// <summary>The source image row: the picked file's path (clicking it displays the image) and a browse button.</summary>
+	private Grid SourceImageRow()
+	{
+		sourcePath = new TextBox
+		{
+			IsReadOnly = true,
+			PlaceholderText = "No image selected",
+			Text = sourcePathText,
+			VerticalAlignment = VerticalAlignment.Center,
+			Cursor = new Cursor(sourceImage is null ? StandardCursorType.Arrow : StandardCursorType.Hand),
+		};
+		sourcePath.PointerPressed += OnSourcePathPressed;
+
+		var browseButton = new Button
+		{
+			Content = "Browse...",
+			Margin = new Thickness(8, 0, 0, 0),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		browseButton.Click += OnBrowseSourceClick;
+
+		var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+		row.Children.Add(sourcePath);
+		Grid.SetColumn(browseButton, 1);
+		row.Children.Add(browseButton);
+		return row;
 	}
 
 	/// <summary>A labeled grid of resolution buttons, each applying its size when clicked.</summary>
@@ -269,9 +397,13 @@ public partial class TemplateCreatorDialog : Window
 		return input;
 	}
 
-	private static Grid LabelRow(string label, Control input)
+	/// <summary>A label and an input in a two-column grid. When <paramref name="labelSizeGroup"/> is given,
+	/// the label column shares its width with every other row using the same group, so the inputs line up.</summary>
+	private static Grid LabelRow(string label, Control input, string? labelSizeGroup = null)
 	{
 		var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+		if (labelSizeGroup is not null)
+			row.ColumnDefinitions[0].SharedSizeGroup = labelSizeGroup;
 		row.Children.Add(new TextBlock
 		{
 			Text = label,
@@ -376,38 +508,6 @@ public partial class TemplateCreatorDialog : Window
 			},
 		};
 
-		//The tint row mirrors the inspector's color editor: a swatch opening the picker and a hex box.
-		tintSwatchFill = new Border
-		{
-			CornerRadius = new CornerRadius(3),
-			BorderBrush = ThemeDefinition.Border,
-			BorderThickness = new Thickness(1),
-		};
-		var tintSwatch = new Button
-		{
-			Width = 18,
-			Height = 18,
-			Padding = new Thickness(0),
-			Content = tintSwatchFill,
-			Cursor = new Cursor(StandardCursorType.Hand),
-			VerticalAlignment = VerticalAlignment.Center,
-		};
-		tintSwatch.Click += OnTintSwatchClick;
-
-		tintBox = new TextBox
-		{
-			Margin = new Thickness(6, 2, 0, 2),
-			VerticalAlignment = VerticalAlignment.Center,
-		};
-		tintBox.KeyDown += OnTintBoxKeyDown;
-		tintBox.LostFocus += OnTintBoxLostFocus;
-
-		var tintEditor = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
-		tintEditor.Children.Add(tintSwatch);
-		Grid.SetColumn(tintBox, 1);
-		tintEditor.Children.Add(tintBox);
-		RefreshTintControls();
-
 		backgroundWarningRow = WarningRow();
 		var effectsPanel = EffectsPanel();
 		return new StackPanel
@@ -425,7 +525,7 @@ public partial class TemplateCreatorDialog : Window
 				pathRow,
 				LabelRow("Scaling:", scaleCombo),
 				tileOffsetPanel,
-				LabelRow("Tint:", tintEditor),
+				LabelRow("Tint:", ColorEditor(() => settings.DominantColor, color => settings.DominantColor = color)),
 				backgroundInfo,
 				backgroundWarningRow,
 				effectsPanel,
@@ -524,12 +624,34 @@ public partial class TemplateCreatorDialog : Window
 		}
 	}
 
+	/// <summary>The color sampling icon, loaded from the assets once a human-provided file is registered;
+	/// null until then, which keeps the sampling button hidden.</summary>
+	private static Image? SampleIcon()
+	{
+		try
+		{
+			using var stream = AssetLoader.Open(new Uri("avares://WhatSchedule/Assets/Icons/sample.png"));
+			return new Image
+			{
+				Source = new Bitmap(stream),
+				Width = 16,
+				Height = 16,
+				VerticalAlignment = VerticalAlignment.Center,
+			};
+		}
+		catch (Exception)
+		{
+			//The icon asset is not registered yet; the sampling button stays hidden until it is.
+			return null;
+		}
+	}
+
 	/// <summary>The Save/Load section: persisting the template being edited as a .wtemplate file.</summary>
 	private StackPanel SaveLoadContent()
 	{
 		var panel = new StackPanel { Spacing = 8 };
-		Choice(panel, "Save template...", "Writes the template to a .wtemplate file", OnSaveClick);
-		Choice(panel, "Load template...", "Replaces the template with a saved .wtemplate file", OnLoadClick);
+		Choice(panel, "Save template...", "Saves the the template to a .wtemplate file", OnSaveClick);
+		Choice(panel, "Load template...", "Loads the template from a .wtemplate file. This will override the current template.", OnLoadClick);
 		return panel;
 	}
 
@@ -576,62 +698,265 @@ public partial class TemplateCreatorDialog : Window
 		ApplySettings();
 	}
 
-	/// <summary>Shows the current tint in the background section's live controls, when the section is showing.</summary>
-	private void RefreshTintControls()
+	/// <summary>A color editor: a button jumping straight to sampling from the source image (hidden until its
+	/// icon asset is provided), a swatch opening the picker with a live preview while it is open, and a hex
+	/// box committing on Enter or focus loss. Reads and writes the color through <paramref name="get"/> and
+	/// <paramref name="set"/>; the editor re-reads it when a template loads.</summary>
+	private Grid ColorEditor(Func<SKColor> get, Action<SKColor> set)
 	{
-		if (tintSwatchFill is null || tintBox is null)
-			return;
-
-		var color = settings.TintColor;
-		tintBox.Text = "#" + ColorHex.ToHex(color);
-		tintSwatchFill.Background = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue));
-	}
-
-	private async void OnTintSwatchClick(object? sender, RoutedEventArgs e)
-	{
-		//While untinted the picker starts from opaque white, the neutral multiply, so a picked hue shows
-		//at full strength; the sample action has no canvas to sample here, so only OK commits.
-		var previous = settings.TintColor;
-		var initial = previous.Alpha > 0 ? previous : SKColors.White;
-		var (outcome, picked) = await ColorPickerDialog.ShowDialog(this, initial, ApplyTintLive);
-		//The live preview moved the tint while picking; a close without OK restores the previous one.
-		settings.TintColor = outcome == ColorPickOutcome.Picked ? picked : previous;
-		ApplySettings();
-		RefreshTintControls();
-	}
-
-	/// <summary>Applies the picker's color as it changes, so the preview follows the edit live.</summary>
-	private void ApplyTintLive(SKColor color)
-	{
-		settings.TintColor = color;
-		ApplySettings();
-		RefreshTintControls();
-	}
-
-	/// <summary>Commits the hex box's color when it parses; an unparseable text reverts to the current tint.</summary>
-	private void CommitTintBox()
-	{
-		if (tintBox is null)
-			return;
-
-		if (ColorHex.TryParse(tintBox.Text, out var color))
+		var swatchFill = new Border
 		{
-			settings.TintColor = color;
-			ApplySettings();
+			CornerRadius = new CornerRadius(3),
+			BorderBrush = ThemeDefinition.Border,
+			BorderThickness = new Thickness(1),
+		};
+		var swatch = new Button
+		{
+			Width = 18,
+			Height = 18,
+			Padding = new Thickness(0),
+			Content = swatchFill,
+			Cursor = new Cursor(StandardCursorType.Hand),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		//Straight to the source image sampler, without the picker in between; hidden until the icon asset exists.
+		var sampleIcon = SampleIcon();
+		var sampleButton = new Button
+		{
+			Width = 18,
+			Height = 18,
+			Padding = new Thickness(0),
+			Margin = new Thickness(0, 0, 6, 0),
+			Content = sampleIcon,
+			IsVisible = sampleIcon is not null,
+			Cursor = new Cursor(StandardCursorType.Hand),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+		ToolTip.SetTip(sampleButton, "Sample a color from the source image");
+		var box = new TextBox
+		{
+			Margin = new Thickness(6, 2, 0, 2),
+			VerticalAlignment = VerticalAlignment.Center,
+		};
+
+		void Refresh()
+		{
+			var color = get();
+			box.Text = "#" + ColorHex.ToHex(color);
+			swatchFill.Background = new ImmutableSolidColorBrush(Color.FromArgb(color.Alpha, color.Red, color.Green, color.Blue));
 		}
-		RefreshTintControls();
+
+		void Apply(SKColor color)
+		{
+			set(color);
+			ApplySettings();
+			Refresh();
+		}
+
+		void Commit()
+		{
+			//An unparseable text reverts to the current color.
+			if (ColorHex.TryParse(box.Text, out var color))
+				Apply(color);
+			else
+				Refresh();
+		}
+
+		swatch.Click += async (_, _) =>
+		{
+			var previous = get();
+			//While unset the picker starts from opaque white, the neutral multiply, so a picked hue shows at full strength.
+			var current = previous.Alpha > 0 ? previous : SKColors.White;
+			while (true)
+			{
+				var (outcome, picked) = await ColorPickerDialog.ShowDialog(this, current, Apply);
+				if (outcome == ColorPickOutcome.Sample)
+				{
+					if (sourceImage is null)
+					{
+						await ConfirmNoSourceImageAsync();
+						Apply(previous);
+						return;
+					}
+
+					//Sampling reopens the picker with the clicked color; closing the sampler keeps the current one.
+					if (await ShowSourceImageAsync(sourceImage, sampleOnClick: true) is { } sampled)
+					{
+						current = sampled;
+						Apply(sampled);
+					}
+					continue;
+				}
+
+				//The live preview moved the color while picking; a close without OK restores the previous one.
+				Apply(outcome == ColorPickOutcome.Picked ? picked : previous);
+				return;
+			}
+		};
+
+		sampleButton.Click += async (_, _) =>
+		{
+			if (sourceImage is null)
+			{
+				await ConfirmNoSourceImageAsync();
+				return;
+			}
+
+			//Closing the sampler without a click changes nothing.
+			if (await ShowSourceImageAsync(sourceImage, sampleOnClick: true) is { } sampled)
+				Apply(sampled);
+		};
+
+		box.KeyDown += (_, e) =>
+		{
+			if (e.Key != Key.Enter)
+				return;
+
+			Commit();
+			e.Handled = true;
+		};
+		box.LostFocus += (_, _) => Commit();
+
+		var editor = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*") };
+		editor.Children.Add(sampleButton);
+		Grid.SetColumn(swatch, 1);
+		editor.Children.Add(swatch);
+		Grid.SetColumn(box, 2);
+		editor.Children.Add(box);
+
+		liveColorRefreshes.Add(Refresh);
+		Refresh();
+		return editor;
 	}
 
-	private void OnTintBoxKeyDown(object? sender, KeyEventArgs e)
+	/// <summary>The message shown when sampling is attempted before a source image is loaded.</summary>
+	private Task ConfirmNoSourceImageAsync() =>
+		ConfirmationDialog.ShowMessage(this, "Template creator", "Load a source image in the document section to sample colors from it.");
+
+	/// <summary>Starts precaching the source image's PNG bytes in the background when leaving the document
+	/// section, where the image is picked, so the sampling window opens without a wait later.</summary>
+	private void LeaveDocumentSection()
 	{
-		if (e.Key != Key.Enter)
+		if (currentSection != TemplateSection.Document || sourceImage is null || sourceImagePng is not null || sourceImagePrep is not null)
 			return;
 
-		CommitTintBox();
-		e.Handled = true;
+		sourceImagePrep = EncodeSourceImageAsync(sourceImage);
 	}
 
-	private void OnTintBoxLostFocus(object? sender, RoutedEventArgs e) => CommitTintBox();
+	/// <summary>Encodes a pixel copy of the image on a background thread, so the encode never touches a
+	/// bitmap the UI might replace or dispose while it runs.</summary>
+	private static Task<byte[]> EncodeSourceImageAsync(SKBitmap bitmap)
+	{
+		var copy = new SKBitmap(bitmap.Width, bitmap.Height);
+		bitmap.CopyTo(copy);
+		return Task.Run(() =>
+		{
+			try
+			{
+				return ColorSampleDialog.EncodePng(copy);
+			}
+			finally
+			{
+				copy.Dispose();
+			}
+		});
+	}
+
+	/// <summary>Opens the source image window, preparing the image behind a loading screen when the
+	/// precache has not finished; returns the sampled color, or null when viewing or aborted.</summary>
+	private async Task<SKColor?> ShowSourceImageAsync(SKBitmap bitmap, bool sampleOnClick)
+	{
+		if (sourceImagePng is null)
+		{
+			var version = sourceImageVersion;
+			var prep = sourceImagePrep ??= EncodeSourceImageAsync(bitmap);
+
+			Window? loading = null;
+			if (!prep.IsCompleted)
+			{
+				loading = CreateLoadingWindow();
+				loading.Show(this);
+			}
+
+			var png = await prep;
+			loading?.Close();
+
+			//Re-picked while preparing: the bytes are stale, so abort instead of showing the old image.
+			if (version != sourceImageVersion)
+				return null;
+
+			sourceImagePng = png;
+			sourceImagePrep = null;
+		}
+
+		return await ColorSampleDialog.ShowAsync(this, bitmap, sampleOnClick, sourceImagePng);
+	}
+
+	/// <summary>A small owned window shown while the source image prepares.</summary>
+	private static Window CreateLoadingWindow()
+	{
+		return new Window
+		{
+			Title = "Template creator",
+			Content = new TextBlock { Text = "Preparing image...", Margin = new Thickness(24), FontSize = 12 },
+			SizeToContent = SizeToContent.WidthAndHeight,
+			CanResize = false,
+			ShowInTaskbar = false,
+			WindowStartupLocation = WindowStartupLocation.CenterOwner,
+			Background = ThemeDefinition.Background,
+		};
+	}
+
+	/// <summary>Clicking the source image's path displays the image, when one is defined.</summary>
+	private async void OnSourcePathPressed(object? sender, PointerPressedEventArgs e)
+	{
+		if (sourceImage is null)
+		{
+			await ConfirmationDialog.ShowMessage(this, "Template creator", "Load a source image first to view it and sample colors from it.");
+			return;
+		}
+
+		//View mode only: the click result is ignored, sampling happens from the color editors.
+		await ShowSourceImageAsync(sourceImage, sampleOnClick: false);
+	}
+
+	private async void OnBrowseSourceClick(object? sender, RoutedEventArgs e)
+	{
+		if (storageProvider is null)
+			return;
+
+		var files = await storageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+		{
+			Title = "Open source image",
+			AllowMultiple = false,
+			FileTypeFilter = [new FilePickerFileType("Image files") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.bmp"] }],
+		});
+
+		if (files.Count != 1)
+			return;
+
+		await using var stream = await files[0].OpenReadAsync();
+		var bitmap = SKBitmap.Decode(stream);
+		if (bitmap is null)
+		{
+			await ConfirmationDialog.ShowMessage(this, "Template creator", "The selected file is not a readable image.");
+			return;
+		}
+
+		//The source image stays in the dialog alone: never saved in the template, never used as a background.
+		//A re-pick invalidates any precache; a stale in-flight encode is discarded by its version check.
+		sourceImageVersion++;
+		sourceImagePng = null;
+		sourceImagePrep = null;
+		sourceImage?.Dispose();
+		sourceImage = bitmap;
+		sourcePathText = files[0].Path.LocalPath;
+		if (sourcePath is not null)
+		{
+			sourcePath.Text = sourcePathText;
+			sourcePath.Cursor = new Cursor(StandardCursorType.Hand);
+		}
+	}
 
 	private async void OnBrowseClick(object? sender, RoutedEventArgs e)
 	{
@@ -748,7 +1073,8 @@ public partial class TemplateCreatorDialog : Window
 			widthInput.Value = settings.Width;
 		if (heightInput is not null)
 			heightInput.Value = settings.Height;
-		RefreshTintControls();
+		foreach (var refresh in liveColorRefreshes)
+			refresh();
 	}
 
 	private async void OnCreateClick(object? sender, RoutedEventArgs e)
@@ -769,16 +1095,21 @@ public partial class TemplateCreatorDialog : Window
 		Close(document);
 	}
 
+	private void OnToMenuClick(object? sender, RoutedEventArgs e) => ShowMenu(backwards: true);
+
 	private void OnCancelClick(object? sender, RoutedEventArgs e) => Close(null);
 
 	protected override void OnClosing(WindowClosingEventArgs e)
 	{
 		base.OnClosing(e);
 		Preview.Dispose();
-		//The original pick never leaves the dialog; the document's bitmaps only when nobody took ownership of it.
+		//The original picks never leave the dialog; the document's bitmaps only when nobody took ownership of it.
 		settings.Background?.Dispose();
+		sourceImage?.Dispose();
 		if (!handedOver)
+		{
 			foreach (var asset in document.Assets.Values)
 				asset.Bitmap.Dispose();
+		}
 	}
 }
